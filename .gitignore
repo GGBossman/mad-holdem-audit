@@ -1,0 +1,13 @@
+sim/.venv/
+sim/__pycache__/
+out/
+cache/
+.venv/
+__pycache__/
+e2e/runs/
+# The symlink to the newest run dir (no trailing slash: a symlink would not match a dir rule).
+e2e/artifacts
+e2e/last_run.json
+# The filled-in EnvironmentFile carries the database password and often an RPC API key. Only the
+# example is tracked; the real file belongs at /etc/madholdem/indexer.env.
+deploy/indexer.env

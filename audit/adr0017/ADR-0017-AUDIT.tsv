@@ -1,0 +1,328 @@
+file	line	function	purpose	decision	reason
+contracts/PromptTable.sol	23-37	struct ActionState	rules read surface	KEEP	one read gives the operator the legal menu; without it act() reverts blind
+contracts/PromptTable.sol	47-54	struct Commit	per-seat commitment record	DELETE	every field is checked once at register and never read by a job; the leaf uses the immutables
+contracts/PromptTable.sol	56-61	struct SeatInfo	seat record	KEEP	wallet is the payout/refund identity; c/secret/revealed are ceremony (DELETE those fields)
+contracts/PromptTable.sol	63-85	struct Live	live hand state	KEEP	the chip ledger and actor machine are the rules job; drop only `shown`
+contracts/PromptTable.sol	89	SEATS	table shape	KEEP	rules: act/startHand iterate exactly this
+contracts/PromptTable.sol	90	HANDS	hand horizon	KEEP	rules/anchor: bounds startHand and settle
+contracts/PromptTable.sol	91	START_STACK	opening stack	KEEP	rules: initial chip ledger
+contracts/PromptTable.sol	92	PROMPT_MAX	prompt length cap	DELETE	caps a stored field nothing on chain reads; prompt length is a registration detail
+contracts/PromptTable.sol	94-99	KIND_FOLD..KIND_TIMEOUT	move alphabet	KEEP	shared by _apply and the court leaf; changing it breaks the anchor
+contracts/PromptTable.sol	101-105	SIZE_THIRD..SIZE_NONE	bet-size menu	KEEP	rules: _menuAmount enforces it
+contracts/PromptTable.sol	109	FINGERPRINT_MAX	log string cap	DELETE	caps an emitted string no job reads
+contracts/PromptTable.sol	116	TURN_SECONDS_MAX	liveness clock cap	GUARD	R-06 deploy cap; enforced in the constructor, not per call
+contracts/PromptTable.sol	122	MIN_BOND_WEI	bond floor	GUARD	DELTA-2 F-3 deploy floor; enforced in the constructor
+contracts/PromptTable.sol	127	ABANDON_WINDOW	abandon timer	KEEP	escrow exit: settleAbandoned
+contracts/PromptTable.sol	129	NO_ACTOR	sentinel	KEEP	rules state machine
+contracts/PromptTable.sol	133	TOKEN	fee token	KEEP	escrow
+contracts/PromptTable.sol	134	VAULT	escrow contract	KEEP	escrow
+contracts/PromptTable.sol	135	OPERATOR	operator key	KEEP	act authorization + sole payee
+contracts/PromptTable.sol	136	REFEREE	court address	KEEP	court -> onFraud seam
+contracts/PromptTable.sol	139	TEE_SIGNER	enclave key	DELETE	never read here; ReceiptVerifier holds the only key that decides F3 (one source of truth)
+contracts/PromptTable.sol	140	MODEL_ID	model identity	KEEP	leaf word the court recomputes
+contracts/PromptTable.sol	141	PARAMS_HASH	inference params	KEEP	leaf word
+contracts/PromptTable.sol	142	CANON_VERSION	canonical form id	DELETE	not in the leaf; only feeds the redundant per-seat profile check
+contracts/PromptTable.sol	143	SEED_SALT	seed domain tag	KEEP	fixed seed derivation (anchor replay)
+contracts/PromptTable.sol	144	ENTRY_FEE	fee amount	KEEP	escrow
+contracts/PromptTable.sol	148	REQUIRED_BOND_WEI	bond requirement	KEEP	seal() gate; the bond job
+contracts/PromptTable.sol	149	TURN_SECONDS	turn clock	KEEP	act/actTimeout deadlines
+contracts/PromptTable.sol	150	REG_SECONDS	registration window	KEEP	cancel timing; AUD1-01 cap belongs in the constructor (see 289)
+contracts/PromptTable.sol	151	OPENED_AT	deploy time	KEEP	cancel window start
+contracts/PromptTable.sol	155	state	lifecycle	KEEP	escrow
+contracts/PromptTable.sol	156	seatCount	fill counter	KEEP	escrow
+contracts/PromptTable.sol	157	seed	deck seed	KEEP	anchor: holeCards/boardOf replay
+contracts/PromptTable.sol	158	button0	first button	KEEP	rules seat rotation
+contracts/PromptTable.sol	159	sealedAt	seal timestamp	DELETE	written at 401, read nowhere (grep: 0 readers)
+contracts/PromptTable.sol	160	settledAtTimestamp	settlement time	KEEP	court canFinalize + withdrawBond
+contracts/PromptTable.sol	161	handCount	hands dealt	KEEP	anchor completeness
+contracts/PromptTable.sol	166	operatorSeenAt	abandon clock	KEEP	escrow exit
+contracts/PromptTable.sol	168	_seats	seat storage	KEEP	wallet only; Commit/secret/revealed are ceremony
+contracts/PromptTable.sol	169	_seatOf	wallet index	KEEP	rules/escrow
+contracts/PromptTable.sol	170	_secretUsed	secret dedupe	DELETE	exists only for the commit-reveal ceremony
+contracts/PromptTable.sol	171	_chips	chip ledger	KEEP	rules
+contracts/PromptTable.sol	173	_h	live hand	KEEP	rules
+contracts/PromptTable.sol	175	chainOf	per-hand root	KEEP	anchor; keep the mapping, make the getter internal (receiptChainOf is the seam)
+contracts/PromptTable.sol	176	boardPackedOf	packed board mirror	DELETE	write-only; no reader in contract or pp-verify
+contracts/PromptTable.sol	177	winnerMaskOf	winner mirror	DELETE	write-only; HandEnded carries the mask
+contracts/PromptTable.sol	178	potOf	pot mirror	DELETE	write-only; no reader
+contracts/PromptTable.sol	182	bundleRef	bundle anchor	KEEP	anchor (B.9/R-05)
+contracts/PromptTable.sol	186	event Registered	seat log	KEEP	drop the Commit and fingerprint args when those go
+contracts/PromptTable.sol	187	event SecretRevealed	ceremony log	DELETE	ceremony
+contracts/PromptTable.sol	188	event Sealed	seed log	KEEP	anchor replay
+contracts/PromptTable.sol	189	event DealCancelled	cancel log	KEEP	drop the constant `reason` arg (DELETE that)
+contracts/PromptTable.sol	190	event HandStarted	deal log	KEEP	pp-verify reads button per hand
+contracts/PromptTable.sol	191-202	event Acted	turn leaf log	KEEP	anchor/indexer input
+contracts/PromptTable.sol	203	event TimedOut	timeout leaf log	KEEP	anchor
+contracts/PromptTable.sol	204	event CardShown	shown card log	DELETE	cosmetic, changes no chip, not read by any job
+contracts/PromptTable.sol	205	event StreetAdvanced	street log	KEEP	indexer/UI input
+contracts/PromptTable.sol	206-208	event HandEnded	hand result	KEEP	chips + root are the anchor record
+contracts/PromptTable.sol	210	event BundleAnchored	bundle log	KEEP	anchor
+contracts/PromptTable.sol	213	event SettledWithoutPayout	escaped settle	KEEP	escrow (B.10/R-11)
+contracts/PromptTable.sol	216	event TableAbandoned	abandon log	KEEP	escrow exit
+contracts/PromptTable.sol	219	event TableSettled	settlement log	KEEP	indexer input
+contracts/PromptTable.sol	222	event FraudConfirmed	fraud log	KEEP	court
+contracts/PromptTable.sol	226-265	errors (kept subset)	revert reasons	KEEP	the errors the kept paths still raise
+contracts/PromptTable.sol	229-242,261-265	8 ceremony errors	revert reasons	DELETE	ErrBadCommitment/ErrPromptLength/ErrProfileMismatch/ErrDuplicateSecret/ErrAlreadyRevealed/ErrBadSecret/ErrNotAllRevealed/ErrFingerprintLength die with their checks
+contracts/PromptTable.sol	284-287	constructor zero-address check	deploy sanity	GUARD	deploy-time; not a per-call job
+contracts/PromptTable.sol	288	constructor turn-clock check	deploy sanity	GUARD	R-06 cap, deploy-time
+contracts/PromptTable.sol	289	constructor registration check	deploy sanity	GUARD	only rejects 0; ADR-0017 requires REG_SECONDS <= 10h here (AUD1-01 is NOT implemented)
+contracts/PromptTable.sol	292,299	constructor bond checks	deploy sanity	GUARD	B.7 floor, deploy-time
+contracts/PromptTable.sol	317	VAULT.open	open escrow	KEEP	escrow creation
+contracts/PromptTable.sol	322-324	_paid	fee predicate	KEEP	escrow branch
+contracts/PromptTable.sol	329-332	register state/full/wallet/deadline	registration gate	KEEP	escrow: one deposit per seat, inside the window
+contracts/PromptTable.sol	333-340	register commitment checks	commitment validation	DELETE	zero-checks and profile match guard a record no job reads; the leaf uses the immutables
+contracts/PromptTable.sol	341-342	register secret/fingerprint checks	ceremony validation	DELETE	ceremony + log cap
+contracts/PromptTable.sol	345-349	register seat write	seat/deposit	KEEP	write wallet + chips only; the Commit write is DELETE
+contracts/PromptTable.sol	351	register VAULT.deposit	collect fee	KEEP	escrow
+contracts/PromptTable.sol	353	register emit	seat log	KEEP	slim the args
+contracts/PromptTable.sol	356-366	revealSecret	commit-reveal	DELETE	protects nothing: the only adversary is the operator, who already picks the seal block; the deck replays from the stored seed
+contracts/PromptTable.sol	379-381	seal all-revealed loop	ceremony gate	DELETE	dies with revealSecret
+contracts/PromptTable.sol	382-384	seal bond gate	bond check	KEEP	job 4: an unbonded paid table is uncollectable
+contracts/PromptTable.sol	385-400	seal seed derivation	seed	KEEP	anchor: the deck must be reproducible (collapse to blockhash+salt once secrets go)
+contracts/PromptTable.sol	409-416	cancel	never-filled exit	KEEP	escrow; ADR-0017 AUD2-01 (bond stranded) is NOT fixed here - must land with the cleanup
+contracts/PromptTable.sol	421-476	startHand	blinds/deal/button	KEEP	rules
+contracts/PromptTable.sol	488-494	act	operator move + leaf	KEEP	rules + anchor
+contracts/PromptTable.sol	499-506	actTimeout	forced move	KEEP	rules/liveness
+contracts/PromptTable.sol	515-526	anchorHand	bundle ref + proof of life	KEEP	anchor
+contracts/PromptTable.sol	529-552	advanceStreet	street transition	KEEP	rules
+contracts/PromptTable.sol	556-565	showCard	show a hole card	DELETE	cosmetic; changes no chip, not in the leaf, not read by the court; the operator already knows the card
+contracts/PromptTable.sol	567-572	showdown	resolve hand	KEEP	rules: chips are awarded here
+contracts/PromptTable.sol	586-627	settle	name payout / finish	KEEP	escrow + anchor completeness gate
+contracts/PromptTable.sol	633-637	onFraud	confiscate payout	KEEP	court -> escrow
+contracts/PromptTable.sol	646-660	settleAbandoned	refund on silence	KEEP	escrow exit
+contracts/PromptTable.sol	663-767	_apply	bet legality + leaf	KEEP	the rules job and the anchor leaf, one implementation
+contracts/PromptTable.sol	769-786	_afterAction	turn routing	KEEP	rules
+contracts/PromptTable.sol	788-792	_reopen	raise re-open rule	KEEP	rules
+contracts/PromptTable.sol	797-846	_resolveHand	refund + score + award	KEEP	rules: chips
+contracts/PromptTable.sol	854-950	_awardPots	side pots / carry	KEEP	rules: chip conservation
+contracts/PromptTable.sol	954-976	_resetHand	hand reset	KEEP	rules
+contracts/PromptTable.sol	980-986	_commit	debit chips	KEEP	rules
+contracts/PromptTable.sol	991-996	_commitAnte	ante	KEEP	rules
+contracts/PromptTable.sol	998-1003	_bettingComplete	round end	KEEP	rules
+contracts/PromptTable.sol	1005-1008	_needsAction	actor test	KEEP	rules
+contracts/PromptTable.sol	1011-1018	_nextNeedingAction	seat scan	KEEP	rules
+contracts/PromptTable.sol	1021-1028	_firstNeedingActionFromButton	street opener	KEEP	rules
+contracts/PromptTable.sol	1031-1037	_firstActiveFrom	button seat	KEEP	rules
+contracts/PromptTable.sol	1040-1046	_nextActive	blind seats	KEEP	rules
+contracts/PromptTable.sol	1049-1053	_buttonOf	button per hand	KEEP	rules
+contracts/PromptTable.sol	1057-1062	_orderFromButton	odd-chip order	KEEP	rules
+contracts/PromptTable.sol	1064-1068	_levelOf	blind levels	KEEP	rules
+contracts/PromptTable.sol	1071-1073	_bb	current bb	KEEP	rules
+contracts/PromptTable.sol	1075-1081	_menuAmount	pot fractions	KEEP	rules
+contracts/PromptTable.sol	1083-1087	_pot	pot sum	KEEP	rules
+contracts/PromptTable.sol	1089-1093	_totalContrib	pot mirror	DELETE	only potOf used it
+contracts/PromptTable.sol	1095-1098	_packBoard	board packing	KEEP	HandEval input
+contracts/PromptTable.sol	1100-1102	_min	clamp	KEEP	rules
+contracts/PromptTable.sol	1106-1110	seats()	wallet list	DELETE	duplicate of Registered logs; pp-verify can read wallets from events
+contracts/PromptTable.sol	1112-1114	commitOf()	seat commitment	DELETE	Commit is deleted
+contracts/PromptTable.sol	1116-1118	chips()	chip vector	DELETE	duplicate of actionState().chips
+contracts/PromptTable.sol	1122-1124	tier()	paid flag	DELETE	duplicate of ENTRY_FEE() > 0
+contracts/PromptTable.sol	1126-1128	settledAt()	settlement time	KEEP	court canFinalize/withdrawBond
+contracts/PromptTable.sol	1130-1132	holeCards()	dealt cards	KEEP	court F2
+contracts/PromptTable.sol	1134-1136	boardOf()	board read	KEEP	anchor read: the deck the chain committed to, without every client reimplementing Fisher-Yates
+contracts/PromptTable.sol	1138-1140	receiptChainOf()	hand root	KEEP	court _requireChain
+contracts/PromptTable.sol	1142-1144	liveActor()	actor	DELETE	fold into actionState
+contracts/PromptTable.sol	1146-1148	liveDeadline()	deadline	DELETE	fold into actionState (one field) instead of a call
+contracts/PromptTable.sol	1150-1152	liveStreet()	street	DELETE	fold into actionState
+contracts/PromptTable.sol	1154-1156	contribOf()	hand contribution	DELETE	fold into actionState
+contracts/PromptTable.sol	1158-1160	streetContribOf()	street contribution	DELETE	duplicate of actionState().streetContrib
+contracts/PromptTable.sol	1162-1164	currentBet()	bet to match	DELETE	duplicate of actionState().currentBet
+contracts/PromptTable.sol	1166-1168	lastRaise()	min-raise	DELETE	duplicate of actionState().lastRaise
+contracts/PromptTable.sol	1170-1172	handNow()	current hand	DELETE	fold into actionState
+contracts/PromptTable.sol	1175-1177	buttonNow()	button	DELETE	duplicate of actionState().button
+contracts/PromptTable.sol	1179-1181	inProgress()	hand live	DELETE	fold into actionState
+contracts/PromptTable.sol	1183-1185	shownOf()	shown card	DELETE	showCard is deleted
+contracts/PromptTable.sol	1187-1189	turnIndex()	turn number	DELETE	fold into actionState
+contracts/PromptTable.sol	1197-1211	actionState()	full betting state	KEEP	rules: the one read a prompt needs (F.23)
+contracts/PromptTable.sol	1213-1215	foldedOf()	folded seat	DELETE	duplicate of actionState().folded
+contracts/PromptTable.sol	1217-1219	levelOf()	level lookup	DELETE	pure duplicate of _levelOf; three bands, runner can hold them
+contracts/ReceiptVerifier.sol	117-184	library JudgeParse	court move grammar	KEEP	job 4: F4 must read the move the model emitted
+contracts/ReceiptVerifier.sol	118-161	JudgeParse.move	parse MOVE|k|s	KEEP	F4
+contracts/ReceiptVerifier.sol	163-175	JudgeParse.findContentValue	locate choices[0].message.content	KEEP	F4 document shape
+contracts/ReceiptVerifier.sol	177-183	JudgeParse.nibble	hex digit	KEEP	F4
+contracts/ReceiptVerifier.sol	186-188	courtTryParseMove	test seam	DELETE	exists only so CourtConformance can pin the parser; a test contract can import JudgeParse directly
+contracts/ReceiptVerifier.sol	194	PROVER_BPS	prover share	KEEP	job 4: a stranger must be paid to collect
+contracts/ReceiptVerifier.sol	196	BPS	basis points	KEEP	job 4
+contracts/ReceiptVerifier.sol	200	LEAF_WORDS	leaf width	KEEP	court/anchor agreement
+contracts/ReceiptVerifier.sol	203	SIGNED_TEXT_LEN	signed text length	KEEP	F3
+contracts/ReceiptVerifier.sol	206-207	SECP256K1N_HALF	malleability bound	KEEP	F3
+contracts/ReceiptVerifier.sol	212	TABLE	the one table	KEEP	court + bond
+contracts/ReceiptVerifier.sol	215	TREASURY	penalty sink	KEEP	bond split
+contracts/ReceiptVerifier.sol	217	TEE_SIGNER	enclave key	KEEP	F3: the only key that counts
+contracts/ReceiptVerifier.sol	220	REQUIRED_BOND_WEI	bond requirement	DELETE	set in the constructor and never read; the table holds its own copy
+contracts/ReceiptVerifier.sol	222	DISPUTE_WINDOW	challenge window	KEEP	court/bond
+contracts/ReceiptVerifier.sol	227	bond	bond balance	KEEP	job 4
+contracts/ReceiptVerifier.sol	229	penalties	pull-payment credit	KEEP	job 4
+contracts/ReceiptVerifier.sol	231	slashed	one-shot flag	KEEP	job 4
+contracts/ReceiptVerifier.sol	233	_entered	reentrancy latch	DELETE	every money path is CEI (state zeroed before _send); the latch adds 2 SSTOREs per call for nothing
+contracts/ReceiptVerifier.sol	237-243	events	bond/slash log	KEEP	court record
+contracts/ReceiptVerifier.sol	259	error Reentrant	revert reason	DELETE	dies with nonReentrant
+contracts/ReceiptVerifier.sol	275-277	constructor guards	deploy sanity	GUARD	zero addresses / zero bond / window floor are deploy-time
+contracts/ReceiptVerifier.sol	285-290	modifier nonReentrant	reentrancy guard	DELETE	duplicates CEI; no callback path exists
+contracts/ReceiptVerifier.sol	296-298	tableBondOf	bond read for seal	KEEP	bond job
+contracts/ReceiptVerifier.sol	303-309	canFinalize	release gate	KEEP	escrow: money waits for the challenge window
+contracts/ReceiptVerifier.sol	315-319	depositBond	post bond	KEEP	job 4
+contracts/ReceiptVerifier.sol	324-343	withdrawBond	return bond	KEEP	job 4; cannot leave while a hand is disputable
+contracts/ReceiptVerifier.sol	354-366	_escrowWindowEnds	align with vault window	KEEP	DELTA-2 F-1: a withdrawn bond makes a proven fraud uncollectable
+contracts/ReceiptVerifier.sol	359-360	vault() fallback probe	harness shape	DELETE	test-shaped fallback in production code; real tables expose VAULT()
+contracts/ReceiptVerifier.sol	368-372	_callAddress	selector probe	KEEP	supports the window read
+contracts/ReceiptVerifier.sol	375-382	withdrawPenalties	treasury pull	KEEP	job 4
+contracts/ReceiptVerifier.sol	389-416	slash	prove one turn	KEEP	job 4: the whole court
+contracts/ReceiptVerifier.sol	422-430	_requireChain	reproduce the root	KEEP	job 4: binds the proof to the anchor
+contracts/ReceiptVerifier.sol	451-465	_checkView	F2 cards	KEEP	job (b): the cards a seat saw
+contracts/ReceiptVerifier.sol	478-488	_checkSigner	F3 signature	KEEP	job (b): the model that answered
+contracts/ReceiptVerifier.sol	491-505	_checkMove	F4 move	KEEP	job (b): the move changes the chip ledger
+contracts/ReceiptVerifier.sol	513-519	_leafHash	leaf hash	KEEP	court/anchor agreement
+contracts/ReceiptVerifier.sol	521-523	_turnOf	leaf turn	DELETE	never called
+contracts/ReceiptVerifier.sol	525-527	_seatOf	leaf seat	KEEP	F2
+contracts/ReceiptVerifier.sol	531-537	_signedDigest	EIP-191 text	KEEP	F3
+contracts/ReceiptVerifier.sol	541-548	_hex	32 bytes -> hex	KEEP	F3
+contracts/ReceiptVerifier.sol	550-552	_hexChar	nibble -> char	KEEP	F3
+contracts/ReceiptVerifier.sol	556-570	_forfeit	bond split + onFraud	KEEP	job 4
+contracts/ReceiptVerifier.sol	585-621	_tryParseCardsLine	read CARDS line	KEEP	F2
+contracts/ReceiptVerifier.sol	626-640	_tryContentValueEnd	bound the system string	KEEP	F2 (AUD-5 F2)
+contracts/ReceiptVerifier.sol	644-649	_tryCardTag	card tag	KEEP	F2
+contracts/ReceiptVerifier.sol	652-661	_tryRankIndex	rank	KEEP	F2
+contracts/ReceiptVerifier.sol	664-670	_trySuitIndex	suit	KEEP	F2
+contracts/ReceiptVerifier.sol	688-690	_tryParseMove	delegate	KEEP	F4
+contracts/ReceiptVerifier.sol	697-699	_tryFindContentValue	wrapper	DELETE	one-line duplicate of JudgeParse.findContentValue; call the library at the two sites
+contracts/ReceiptVerifier.sol	705-721	_tryRecover	ecrecover + guard	KEEP	F3
+contracts/ReceiptVerifier.sol	724-727	_send	ETH send	KEEP	job 4
+tests/contracts/AbandonedTable.t.sol	1	file	D3-02 abandon exit	KEEP	10 tests cover escrow exit and its clock
+tests/contracts/AbandonedTable.t.sol	139	test_abandon_clock_starts_at_seal	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	143	test_settle_abandoned_reverts_before_ten_days	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	150	test_settle_abandoned_refunds_and_finishes_after_ten_days	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	164	test_settle_abandoned_never_names_a_winner	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	173	test_settle_abandoned_closes_a_hand_left_in_progress	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	182	test_anchor_resets_the_abandon_clock	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	202	test_settle_abandoned_needs_a_sealed_table	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	211	test_settle_abandoned_is_once	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	223	test_settle_abandoned_survives_an_already_escaped_escrow	abandon path	KEEP	escrow exit
+tests/contracts/AbandonedTable.t.sol	234	test_abandon_records_settledat_for_the_referee	abandon path	KEEP	escrow exit
+tests/contracts/AnchorCost.t.sol	1	file	gas ceiling per turn	GUARD	budget assertion for CI/deploy; no contract behaviour is added
+tests/contracts/AnchorCost.t.sol	86	test_a_normal_preflop_turn_costs_under_120k_gas	gas ceiling	GUARD	keeps the 86.9M block ceiling honest
+tests/contracts/AnchorCost.t.sol	98	test_a_timeout_turn_costs_under_120k_gas	gas ceiling	GUARD	same
+tests/contracts/AuditFixes.t.sol	1	file	vault consent + onFraud	KEEP	escrow security and court hand-off
+tests/contracts/AuditFixes.t.sol	72-153	7 x test_pv1_*	per-table consent	KEEP	escrow: a fake table cannot pull an approval
+tests/contracts/AuditFixes.t.sol	163-189	test_a_proven_fraud_calls_on_fraud_once / test_a_failed_on_fraud_does_not_block_the_slash	court -> escrow	KEEP	job 4
+tests/contracts/AuditRegressions.t.sol	1	file	conservation + leaf + clock	KEEP	regression suite for the rules and anchor jobs
+tests/contracts/AuditRegressions.t.sol	171	test_all_seats_allin_runs_out_and_pays	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	208	test_BUG_six_way_allin_freezes_the_pot	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	236	test_BUG_allin_small_blind_is_folded_by_timeout	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	274	test_allin_actor_call_path_is_benign	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	302	test_short_big_blind_keeps_the_bring_in	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	328	test_fuzz_conservation_and_actor_legality	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	435	test_fuzz_full_distance_to_settlement	chip conservation	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	515	test_handeval_matches_independent_reference	hand eval	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	537	test_handeval_random_differential	hand eval	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	639	test_cards_indices_and_permutation	deck/leaf/clock	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	672	test_clock_paths	deck/leaf/clock	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	689	test_timeout_produces_a_leaf	deck/leaf/clock	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	703	test_the_anchored_pair_is_the_leaf_the_chain_recorded	anchor integrity	KEEP	rules, anchor or chip-correctness
+tests/contracts/AuditRegressions.t.sol	717	test_act_after_the_hand_ends_reverts	anchor integrity	KEEP	rules, anchor or chip-correctness
+tests/contracts/BondFloor.t.sol	1	file	constructor bond floor	GUARD	deploy-time floor (DELTA-2 F-3)
+tests/contracts/BondFloor.t.sol	65	test_a_one_wei_bond_cannot_underwrite_a_real_escrow	bond floor	GUARD	constructor rule
+tests/contracts/BondFloor.t.sol	71	test_dust_bonds_are_refused_at_every_size_below_the_floor	bond floor	GUARD	constructor rule
+tests/contracts/BondFloor.t.sol	80	test_the_floor_itself_is_accepted	bond floor	GUARD	constructor rule
+tests/contracts/BondFloor.t.sol	85	test_the_shipped_deploy_value_still_works	bond floor	GUARD	constructor rule
+tests/contracts/BondFloor.t.sol	92	test_a_free_table_needs_no_bond_at_all	bond floor	GUARD	constructor rule
+tests/contracts/BondWindow.t.sol	1	file	bond release window	KEEP	job 4
+tests/contracts/BondWindow.t.sol	93	test_bond_cannot_leave_while_the_escrow_is_disputable	bond window	KEEP	job 4/DELTA-2 F-1
+tests/contracts/BondWindow.t.sol	110	test_bond_leaves_once_every_window_has_closed	bond window	KEEP	job 4
+tests/contracts/ContractV2.t.sol	1	file	v2 surface: leaf, bundle, pots, guards	KEEP	mixed file; per-test decisions below
+tests/contracts/ContractV2.t.sol	208	test_the_anchored_leaf_is_the_leaf_the_verifier_recomputes	leaf agreement	KEEP	anchor/court seam
+tests/contracts/ContractV2.t.sol	225	test_dropping_the_signature_word_changes_the_root	leaf binding	KEEP	anchor
+tests/contracts/ContractV2.t.sol	248	test_settle_requires_bundle_ref	bundle gate	KEEP	anchor
+tests/contracts/ContractV2.t.sol	270	test_anchor_hand_guards	bundle ref guards	KEEP	anchor
+tests/contracts/ContractV2.t.sol	301	test_escape_does_not_brick_settle	escaped escrow	KEEP	escrow (B.10/R-11)
+tests/contracts/ContractV2.t.sol	333	test_a_live_escrow_still_names_the_payout	payout	KEEP	escrow
+tests/contracts/ContractV2.t.sol	352	test_orphan_layer_is_paid	pot carry	KEEP	rules
+tests/contracts/ContractV2.t.sol	376	test_layered_pot_still_pays_the_short_stack_its_own_layer	side pots	KEEP	rules
+tests/contracts/ContractV2.t.sol	396	test_action_state_carries_what_a_player_sees	state read	KEEP	rules; keep, rewrite against the trimmed view set
+tests/contracts/ContractV2.t.sol	419	test_action_state_can_raise_tracks_the_reopen_rule	reopen rule	KEEP	rules
+tests/contracts/ContractV2.t.sol	431	test_register_caps_fingerprint	fingerprint cap	DELETE	the cap and the fingerprint die
+tests/contracts/ContractV2.t.sol	452	test_turn_clock_is_capped_at_deploy	deploy cap	GUARD	constructor rule
+tests/contracts/ContractV2.t.sol	464	test_escape_floor_outlasts_the_slowest_legal_game	escape floor	GUARD	vault constructor floor; note it assumes REG_SECONDS=1h, which the table never enforces
+tests/contracts/ContractV2.t.sol	478	test_seal_requires_the_tables_own_bond	bond gate	KEEP	job 4
+tests/contracts/ContractV2.t.sol	506	test_paid_table_requires_a_bond_size	deploy cap	GUARD	constructor rule
+tests/contracts/CourtConformance.t.sol	1	file	court grammar pin	KEEP	job 4: one parser, pinned against the runner's documents
+tests/contracts/CourtConformance.t.sol	44	test_every_legal_move_parses_to_itself	F4 grammar	KEEP	job 4
+tests/contracts/CourtConformance.t.sol	57	test_the_parser_rejects_an_empty_content_document	F4 grammar	KEEP	job 4
+tests/contracts/CourtConformance.t.sol	64	test_the_parser_rejects_a_size_on_a_fold	F4 grammar	KEEP	job 4
+tests/contracts/CourtConformance.t.sol	71	test_the_parser_rejects_a_move_with_no_terminator	F4 grammar	KEEP	job 4
+tests/contracts/DuplicateHash.t.sol	1	file	position-named leaves	KEEP	job 4 (DELTA-1 D1-2)
+tests/contracts/DuplicateHash.t.sol	109	test_a_body_matching_no_leaf_is_refused_and_moves_no_bond	court soundness	KEEP	job 4
+tests/contracts/DuplicateHash.t.sol	130	test_a_relabelled_twin_is_slashable_when_named_by_position	court soundness	KEEP	job 4
+tests/contracts/DuplicateHash.t.sol	153	test_pointing_at_the_honest_twin_is_no_violation	court soundness	KEEP	job 4
+tests/contracts/DuplicateHash.t.sol	174	test_a_position_outside_the_hand_or_a_mismatched_body_is_refused	court soundness	KEEP	job 4
+tests/contracts/HandEval.t.sol	1	file	hand evaluation	KEEP	rules: pot award correctness
+tests/contracts/HandEval.t.sol	32	testCategoriesByEye	hand evaluation	KEEP	rules
+tests/contracts/HandEval.t.sol	71	testBestFiveOfSevenWins	hand evaluation	KEEP	rules
+tests/contracts/HandEval.t.sol	78	testKickerOrdering	hand evaluation	KEEP	rules
+tests/contracts/HandEval.t.sol	88	testPackedEntryMatchesArrayOverloadOnEveryVector	hand evaluation	KEEP	rules
+tests/contracts/HandEval.t.sol	113	testFixtureVectors	hand evaluation	KEEP	rules
+tests/contracts/HeldPayout.t.sol	1	file	held payout + confiscation	KEEP	escrow
+tests/contracts/HeldPayout.t.sol	79	test_settle_credits_nothing	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	94	test_release_before_the_window_reverts_not_yet	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	105	test_release_at_the_window_credits_operator_and_treasury	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	123	test_confiscate_refunds_every_payer_and_blocks_release	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	146	test_confiscate_twice_reverts	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	156	test_confiscate_before_settlement_refunds_the_payers	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	175	test_confiscate_after_release_reverts	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	186	test_a_non_table_caller_cannot_confiscate	escrow payout	KEEP	job 1
+tests/contracts/HeldPayout.t.sol	202	test_free_table_path_is_unaffected	escrow payout	KEEP	job 1
+tests/contracts/PromptTableFlow.t.sol	1	file	registration + end-to-end	KEEP	mixed file; per-test decisions below
+tests/contracts/PromptTableFlow.t.sol	122	testRegistrationCommitsAllFiveFields	commitment record	DELETE	Commit is deleted
+tests/contracts/PromptTableFlow.t.sol	136	testSeventhSeatReverts	fill cap	KEEP	escrow
+tests/contracts/PromptTableFlow.t.sol	144	testDuplicateWalletReverts	one seat per wallet	KEEP	escrow
+tests/contracts/PromptTableFlow.t.sol	153	testProfileMismatchReverts	per-seat profile	DELETE	profile check is deleted
+tests/contracts/PromptTableFlow.t.sol	162	testPromptAtTheCapIsAcceptedAndOneOverReverts	prompt cap	DELETE	PROMPT_MAX is deleted
+tests/contracts/PromptTableFlow.t.sol	171	testDuplicateSecretCommitmentReverts	secret dedupe	DELETE	ceremony
+tests/contracts/PromptTableFlow.t.sol	181	testSealRequiresEveryReveal	reveal gate	DELETE	ceremony
+tests/contracts/PromptTableFlow.t.sol	200	testBadSecretReverts	secret check	DELETE	ceremony
+tests/contracts/PromptTableFlow.t.sol	209	testSealRequiresTheTableBondOnAPaidTable	bond gate	KEEP	job 4
+tests/contracts/PromptTableFlow.t.sol	229	testFreeTableSealSkipsTheBond	free table	KEEP	escrow branch
+tests/contracts/PromptTableFlow.t.sol	241	testFreeTableEscrowsNothingAndStaysFree	free table	KEEP	escrow branch
+tests/contracts/PromptTableFlow.t.sol	254	testFullGameReachesSettlement	end to end	KEEP	escrow + anchor
+tests/contracts/PromptTableFlow.t.sol	297	testSettleBeforeHorizonReverts	settle gate	KEEP	escrow
+tests/contracts/PromptTableFlow.t.sol	308	testOnlyTheRefereeCanReportFraud	onFraud gate	KEEP	court
+tests/contracts/PromptTableRules.t.sol	1	file	bet legality	KEEP	the rules job, all 18 tests
+tests/contracts/PromptTableRules.t.sol	231	testPreflopMenuClampsUpToMinRaise	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	240	testFullRaiseSetsTheNewMinRaise	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	254	testShortAllInDoesNotReopen	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	284	testFullRaiseReopens	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	297	testFlopBetIsAThirdOfThePot	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	309	testCheckIsIllegalFacingABet	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	315	testBetIsIllegalFacingABet	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	321	testRaiseWithNoBetIsIllegal	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	330	testTimeoutChecksWhenFree	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	344	testTimeoutFoldsFacingABet	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	352	testTimeoutCannotBeCalledEarly	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	358	testActAfterDeadlineReverts	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	365	testBigBlindOption	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	377	testPreflopActionStartsLeftOfBigBlind	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	388	testSidePotsAndUncalledRefund	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	532	testHeadsUpButtonPostsSmallBlind	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	560	testShortBigBlindDoesNotUnderflowTheSmallBlind	bet legality	KEEP	rules
+tests/contracts/PromptTableRules.t.sol	588	testOddChipOrderStartsLeftOfButton	bet legality	KEEP	rules
+tests/contracts/R05Fabricated.t.sol	1	file	fabricated root refused	KEEP	job (a): an honest table cannot be slashed by invented bytes
+tests/contracts/R05Fabricated.t.sol	58	test_a_chain_of_fabricated_hashes_cannot_be_slashed	root binding	KEEP	job (a)
+tests/contracts/R05Fabricated.t.sol	104	test_the_guard_is_satisfiable_by_the_attacker_alone	root binding	KEEP	job (a)
+tests/contracts/ReceiptVerifier.t.sol	1	file	court F2-F4 + bond	KEEP	job 4, 40 tests
+tests/contracts/ReceiptVerifier.t.sol	262	test_the_signed_text_is_the_receipt_0g_actually_signs	F3 digest	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	284	test_constructor_rejects_bad_config	deploy sanity	GUARD	constructor
+tests/contracts/ReceiptVerifier.t.sol	300-323	test_a_bond_below_table_bond_is_visible... / test_bond_is_eth_denominated	bond scoping	KEEP	job 4; rewrite 300 if the unused immutable goes
+tests/contracts/ReceiptVerifier.t.sol	350-416	deposit/withdraw bond + canFinalize (5 tests)	bond custody	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	444-525	bundle/root + F2 view tests (8 tests)	F2	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	546-578	F2 user-message + forged-signature tests	F2/F3 soundness	KEEP	job (a)
+tests/contracts/ReceiptVerifier.t.sol	600-736	F3 signature tests (7 tests)	F3	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	736-776	F4 + class guard + relabelled seat	F4	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	800-839	slash needs bond / double slash / failing onFraud	bond + court	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	839	test_penalties_are_withdrawable_by_the_treasury	penalty pull	KEEP	job 4
+tests/contracts/ReceiptVerifier.t.sol	898-919	F2 marker-in-user-message + second contradicting line	F2	KEEP	job 4 (AUD-5 F2)
+tests/contracts/V4CourtGap.t.sol	1	file	canon-v4 move documents	KEEP	job 4: F4 reads the real response shape
+tests/contracts/V4CourtGap.t.sol	43-180	8 x test_F4_*	F4 parsing	KEEP	job 4
+tests/contracts/Vault.t.sol	1	file	escrow custody	KEEP	job 1, ~35 tests
+tests/contracts/Vault.t.sol	87-499	open/deposit/settle/release/refund/escape/withdraw	escrow lifecycle	KEEP	job 1
+tests/contracts/Vault.t.sol	508-530	4 x constructor rejects	deploy sanity	GUARD	constructor
+# SUMMARY	-	-	-	-	DELETEs measured on a scratch worktree at 4d9e20b: PromptTable 22,335 -> 19,266 B (-3,069 B measured, plus ~120 B for two unused immutables, less boardOf kept); ReceiptVerifier 8,677 -> 8,523 B (-154 B); total ~3.1 KB runtime (~15% of PromptTable), ~36 storage slots and ~18k gas per registration; KEEP: escrow (register/cancel/seal/settle/onFraud/settleAbandoned), anchor (act/anchorHand/chainOf/bundleRef), rules (_apply/pots/HandEval), court (slash F2-F4 + bond).

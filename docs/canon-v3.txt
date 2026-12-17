@@ -1,0 +1,68 @@
+MAD HOLDEM CANONICALISATION MANIFEST — v3
+=========================================
+
+This file is the canonicaliser's identity. canonicalizer_version = keccak256(the exact bytes of
+this file). A community that changes the request bytes must publish a new file and a new version;
+a consumer may not infer a version from a number, it hashes this file.
+
+v3 changes exactly one thing from v2: THE BINARY HEADER IS GONE. The request is now the bare
+canonical JSON document — the same bytes sent to the inference provider.
+
+Why this had to change
+----------------------
+Three facts could not be reconciled while the header existed:
+
+1. The TEE signs sha256(the JSON body it receives) : sha256(the response), EIP-191 over
+   "<reqHash>:<respHash>". This was measured live against 0G, twice, and every variant of the
+   header theory failed to reproduce it.
+2. The chain anchors reqHash, and F3 recovers TEE_SIGNER from "<reqHash>:<respHash>".
+3. If reqHash is not the enclave's own request hash, an HONEST turn recovers a random address and
+   every honest table is indistinguishable from fraud.
+
+Therefore reqHash must be sha256 of the bytes the provider receives. v2 hashed
+sha256("MH1|…142 bytes…\n" + JSON), which the provider never saw; every genuine receipt failed its
+own guard, and --tee-mode receipt could not be used in a game.
+
+Nothing is lost. The four facts the header carried are either body fields already (seat,
+hole_cards, rnd, turn_nonce) or derivable from the body (psr = keccak256(public_state_json)).
+A v2 request is REJECTED, not misread: a request beginning with "MH1|" fails.
+
+1. A request is exactly one canonical JSON document, UTF-8, no prefix, no leading or trailing
+   whitespace, no trailing newline. These bytes are both what the provider receives and what
+   reqHash covers.
+2. The JSON is canonical: object keys sorted by byte value ascending, no whitespace outside strings,
+   integers only (no floats, no exponents), UTF-8, minimal escaping (backslash, quote and control
+   characters only), arrays in the order the spec states.
+3. Keys, in the order this manifest's schema lists them (the writer sorts; the reader rejects
+   unknown keys and requires this exact set):
+   canon, hand, hole_cards, model, params, prompt, public_state, rnd, seat, table, turn,
+   turn_nonce, view_root.
+4. params must contain exactly: max_tokens, seed_policy, temperature, top_p.
+5. public_state must contain exactly: ante, bb, board, button, hand, level, pot, raise_count,
+   street, street_contrib, to_call. seats has exactly six entries in seat order, each with exactly:
+   can_raise, chips, contrib, folded, seat, state, street_contrib.
+   - street_contrib is six integers in seat order: what that seat has put in on the current street.
+     It resets when the street changes.
+   - raise_count is the number of bets and full raises on the current street (0 at the start of a
+     street, including preflop).
+   - seats[i].can_raise is the seat's right to raise under the short-all-in no-reopen rule: false
+     for a seat that has already acted this street, for a folded or all-in seat, and true again
+     only after a full raise reopens betting.
+6. hole_cards has exactly two entries, own cards only, each a two-character rank+suit string
+   (A K Q J T 9 8 7 6 5 4 3 2 followed by c d h s).
+7. psr = keccak256(public_state_json) as 64 lowercase hex characters. It is NOT carried in the
+   request; a reader recomputes it. (v2 carried it in the header.)
+8. rnd = keccak256(abi.encode(uint256 seed, uint16 hand, uint16 turn)) as 64 lowercase hex.
+9. turn_nonce = keccak256(abi.encode(rnd, uint8 seat)) as 64 lowercase hex.
+10. view_root = keccak256(abi.encode(uint8 seat, uint8 card0, uint8 card1, bytes32 psr)).
+11. reqHash = sha256(the request bytes, which are the whole JSON document).
+12. A response begins with exactly 9 bytes: "MOVE|" + k(1 hex) + "|" + s(1 hex) + "\n".
+    k = 0 fold, 1 check, 2 call, 3 bet, 4 raise. s = 0 third, 1 two_thirds, 2 pot, 3 all_in,
+    F none. respHash = sha256(the whole response, prefix included).
+
+Retired in v3
+-------------
+The 142-byte header "MH1|seat(2)|card0(2)card1(2)|psr(64)|rnd(64)\n" and every rule about it.
+The constant HEADER_LEN remains in code only so that a v2 request is detected and refused.
+canonicalizer_version is keccak256 of THIS file, so it moved when these lines changed: a v2 body
+does not verify against a v3 table, and a v3 body does not verify against a v2 table.

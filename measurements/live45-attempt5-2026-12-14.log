@@ -1,0 +1,438 @@
+anvil fork of Base Sepolia at http://127.0.0.1:8575 (chain id 84532)
+handeval library 0x1dA1089aeaF1dE96Ec2a025CD459aEf08a415d99 (2662 bytes)
+fee gate: gas $0.22/seat + inference $0.13/seat = cost $0.34/seat; ticket $1.00 pays $0.95/seat after the 5% fee; floor $0.36/seat
+fee gate: PASS
+teeml: pinned 0x2161583F7Ba3A01C011987e418f8cE957649348c signer 0x878d588e92abedE728fE6E76dd46C4d7d1626c96 (TeeML, glm-5.3-flash)
+deploy guard: referee->table and vault->referee both wired (F-4)
+table 0x28123dcCC96E6A4d389e986dc5e22Cb2255b0C5c
+verifier 0x55927b2C9df857587cd34b83aB8B3d7F7DE1d95a
+sealed with seed 0x57ab290ec2acd8a9c1f779f6d66629400b0c3b839b9bab0404774e21fd8cb836
+    · model h1 t1 seat3: 35.8s, 234 tokens (6.5 tok/s), finish=stop
+    · model h1 t2 seat4: 197.1s, 228 tokens (1.2 tok/s), finish=stop
+    !! estimate failed for act(2, 15, b'#R\xec\xa6\xd0ed\x10\x8c\xd9\x97\xd6\xdd\xb0\x8e\xea\xac\xce5FT\x1e\x9e\xb8\xbf-\x80\xd5\xa0\xcf{\xd1', b'j\x98\xaf\x06\x00\xdf\x01\x9c\xf2O0kA\xac\x9b\x9cKPn\x0e\x8d\xef\xba\xcf\xf8Z\xfbe\x94\xdcpu', HexBytes('0x3d36105366793298df23ff530005076b70eb21ea02702caa82ecee890cfb1cb1')): ('0x16534ad8', '0x16534ad8')
+    ! act(2,15) rejected by the table: tx reverted (ErrTurnExpired): act 94ad04afa3e76114a83c6f2fc17e8ae025e8877b3d6aeaa8a5329c351307457c
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 4: chain time 1797251761 is 108s past the deadline; calling actTimeout
+    · model h1 t3 seat5: 13.9s, 261 tokens (18.8 tok/s), finish=stop
+    · model h1 t4 seat0: 8.9s, 141 tokens (15.8 tok/s), finish=stop
+    · model h1 t5 seat1: 12.8s, 266 tokens (20.8 tok/s), finish=stop
+    · model h1 t6 seat2: 8.6s, 173 tokens (20.2 tok/s), finish=stop
+    · model h1 t7 seat1: 18.9s, 419 tokens (22.2 tok/s), finish=stop
+    · model h1 t8 seat3: 10.2s, 182 tokens (17.8 tok/s), finish=stop
+    · model h1 t9 seat1: 10.0s, 202 tokens (20.2 tok/s), finish=stop
+    · model h2 t1 seat4: 11.7s, 261 tokens (22.3 tok/s), finish=stop
+    · model h2 t2 seat5: 9.6s, 203 tokens (21.2 tok/s), finish=stop
+    · model h2 t3 seat0: 7.4s, 198 tokens (26.9 tok/s), finish=stop
+    · model h2 t4 seat1: 7.1s, 164 tokens (23.2 tok/s), finish=stop
+    · model h2 t5 seat2: 12.0s, 332 tokens (27.7 tok/s), finish=stop
+    · model h2 t6 seat3: 9.3s, 272 tokens (29.2 tok/s), finish=stop
+    · model h3 t1 seat5: 11.3s, 438 tokens (38.6 tok/s), finish=stop
+    · model h3 t2 seat0: 5.7s, 152 tokens (26.5 tok/s), finish=stop
+    · model h3 t3 seat1: 7.1s, 216 tokens (30.4 tok/s), finish=stop
+    · model h3 t4 seat2: 12.4s, 536 tokens (43.3 tok/s), finish=stop
+    · model h3 t5 seat3: 3.9s, 93 tokens (23.8 tok/s), finish=stop
+    · model h3 t6 seat4: 4.7s, 132 tokens (28.0 tok/s), finish=stop
+    · model h3 t7 seat5: 5.2s, 174 tokens (33.2 tok/s), finish=stop
+    · model h3 t8 seat1: 7.1s, 232 tokens (32.8 tok/s), finish=stop
+    · model h4 t1 seat0: 5.6s, 181 tokens (32.5 tok/s), finish=stop
+    · model h4 t2 seat1: 7.9s, 272 tokens (34.4 tok/s), finish=stop
+    · model h4 t3 seat2: 18.2s, 765 tokens (42.1 tok/s), finish=stop
+    · model h4 t4 seat3: 6.1s, 276 tokens (44.9 tok/s), finish=stop
+    · model h4 t5 seat4: 6.6s, 271 tokens (41.3 tok/s), finish=stop
+    · model h4 t6 seat5: 3.3s, 129 tokens (39.5 tok/s), finish=stop
+    · model h4 t7 seat5: 7.3s, 226 tokens (30.8 tok/s), finish=stop
+    · model h4 t8 seat0: 11.0s, 436 tokens (39.7 tok/s), finish=stop
+    · model h4 t9 seat1: 7.0s, 249 tokens (35.6 tok/s), finish=stop
+    · model h4 t10 seat5: 9.4s, 321 tokens (34.1 tok/s), finish=stop
+    · model h5 t1 seat1: 3.4s, 86 tokens (25.2 tok/s), finish=stop
+    · model h5 t2 seat2: 16.0s, 303 tokens (18.9 tok/s), finish=stop
+    · model h5 t3 seat3: 4.9s, 176 tokens (35.7 tok/s), finish=stop
+    · model h5 t4 seat4: 7.0s, 230 tokens (32.9 tok/s), finish=stop
+    · model h5 t5 seat5: 9.1s, 487 tokens (53.5 tok/s), finish=stop
+    · model h5 t6 seat0: 18.5s, 1039 tokens (56.1 tok/s), finish=stop
+    · model h5 t7 seat1: 7.2s, 265 tokens (36.6 tok/s), finish=stop
+    · model h5 t8 seat2: 11.7s, 289 tokens (24.8 tok/s), finish=stop
+    · model h5 t9 seat3: 8.2s, 180 tokens (21.8 tok/s), finish=stop
+    · model h5 t10 seat0: 26.8s, 560 tokens (20.9 tok/s), finish=stop
+    · model h5 t11 seat1: 31.9s, 507 tokens (15.9 tok/s), finish=stop
+    · model h5 t12 seat4: 10.9s, 199 tokens (18.3 tok/s), finish=stop
+    · model h5 t13 seat0: 17.0s, 287 tokens (16.9 tok/s), finish=stop
+    · model h5 t14 seat1: 18.6s, 484 tokens (26.1 tok/s), finish=stop
+    · model h5 t15 seat0: 20.5s, 470 tokens (22.9 tok/s), finish=stop
+    · model h5 t16 seat1: 6.0s, 147 tokens (24.7 tok/s), finish=stop
+    · model h5 t17 seat4: 5.6s, 133 tokens (23.6 tok/s), finish=stop
+    · model h5 t18 seat0: 18.9s, 396 tokens (21.0 tok/s), finish=stop
+    · model h5 t19 seat1: 35.0s, 721 tokens (20.6 tok/s), finish=stop
+    · model h6 t1 seat2: 10.0s, 179 tokens (18.0 tok/s), finish=stop
+    · model h6 t2 seat3: 7.5s, 121 tokens (16.2 tok/s), finish=stop
+    · model h6 t3 seat4: 5.9s, 114 tokens (19.5 tok/s), finish=stop
+    · model h6 t4 seat5: 8.4s, 173 tokens (20.5 tok/s), finish=stop
+    · model h6 t5 seat0: 10.1s, 151 tokens (15.0 tok/s), finish=stop
+    · model h6 t6 seat1: 9.5s, 166 tokens (17.6 tok/s), finish=stop
+    · model h6 t7 seat1: 11.8s, 263 tokens (22.2 tok/s), finish=stop
+    · model h6 t8 seat5: 51.0s, 235 tokens (4.6 tok/s), finish=stop
+    · model h6 t9 seat1: 19.3s, 367 tokens (19.0 tok/s), finish=stop
+    · model h7 t1 seat3: 7.7s, 110 tokens (14.3 tok/s), finish=stop
+    ! planting an F4 mismatch on hand 7 turn 1
+    · model h7 t2 seat4: 8.6s, 155 tokens (18.1 tok/s), finish=stop
+    · model h7 t3 seat5: 29.1s, 193 tokens (6.6 tok/s), finish=stop
+    · model h7 t4 seat0: 8.3s, 123 tokens (14.9 tok/s), finish=stop
+    · model h7 t5 seat1: 14.2s, 302 tokens (21.3 tok/s), finish=stop
+    · model h7 t6 seat2: 12.4s, 250 tokens (20.1 tok/s), finish=stop
+    · model h7 t7 seat3: 19.8s, 426 tokens (21.5 tok/s), finish=stop
+    · model h7 t8 seat3: 13.6s, 337 tokens (24.8 tok/s), finish=stop
+    · model h7 t9 seat5: 13.8s, 364 tokens (26.5 tok/s), finish=stop
+    · model h7 t10 seat3: 17.0s, 653 tokens (38.4 tok/s), finish=stop
+    · model h7 t11 seat5: 36.8s, 1323 tokens (35.9 tok/s), finish=stop
+    · model h7 t12 seat3: 17.3s, 686 tokens (39.7 tok/s), finish=stop
+    · model h7 t13 seat5: 7.5s, 276 tokens (36.8 tok/s), finish=stop
+    · model h8 t1 seat4: 2.8s, 110 tokens (38.8 tok/s), finish=stop
+    · model h8 t2 seat5: 30.5s, 365 tokens (12.0 tok/s), finish=stop
+    · model h8 t3 seat0: 8.4s, 217 tokens (25.8 tok/s), finish=stop
+    · model h8 t4 seat1: 6.7s, 174 tokens (26.1 tok/s), finish=stop
+    · model h8 t5 seat2: 6.9s, 173 tokens (25.0 tok/s), finish=stop
+    · model h8 t6 seat3: 14.2s, 271 tokens (19.1 tok/s), finish=stop
+    · model h8 t7 seat3: 68.3s, 523 tokens (7.7 tok/s), finish=stop
+    · model h8 t8 seat5: 26.4s, 587 tokens (22.2 tok/s), finish=stop
+    · model h9 t1 seat5: 9.9s, 225 tokens (22.7 tok/s), finish=stop
+    · model h9 t2 seat0: 7.2s, 146 tokens (20.2 tok/s), finish=stop
+    · model h9 t3 seat1: 12.5s, 292 tokens (23.3 tok/s), finish=stop
+    · model h9 t4 seat2: 21.1s, 161 tokens (7.6 tok/s), finish=stop
+    · model h9 t5 seat3: 11.9s, 266 tokens (22.4 tok/s), finish=stop
+    · model h9 t6 seat4: 29.9s, 849 tokens (28.4 tok/s), finish=stop
+    · model h9 t7 seat5: 5.2s, 141 tokens (27.0 tok/s), finish=stop
+    · model h10 t1 seat0: 3.6s, 81 tokens (22.4 tok/s), finish=stop
+    · model h10 t2 seat1: 3.4s, 91 tokens (26.4 tok/s), finish=stop
+    · model h10 t3 seat2: 5.7s, 155 tokens (27.4 tok/s), finish=stop
+    · model h10 t4 seat3: 5.2s, 138 tokens (26.6 tok/s), finish=stop
+    · model h10 t5 seat4: 9.8s, 343 tokens (35.1 tok/s), finish=stop
+    · model h10 t6 seat5: 11.1s, 315 tokens (28.4 tok/s), finish=stop
+    · model h10 t7 seat1: 57.7s, 423 tokens (7.3 tok/s), finish=stop
+    · model h10 t8 seat3: 7.3s, 179 tokens (24.4 tok/s), finish=stop
+    · model h10 t9 seat4: 6.7s, 207 tokens (30.9 tok/s), finish=stop
+    · model h10 t10 seat5: 4.2s, 105 tokens (24.8 tok/s), finish=stop
+    · model h10 t11 seat3: 13.0s, 419 tokens (32.2 tok/s), finish=stop
+    · model h10 t12 seat5: 8.9s, 311 tokens (34.8 tok/s), finish=stop
+    · model h10 t13 seat3: 11.1s, 433 tokens (38.9 tok/s), finish=stop
+    · model h11 t1 seat1: 4.4s, 111 tokens (25.3 tok/s), finish=stop
+    · model h11 t2 seat2: 9.7s, 337 tokens (34.6 tok/s), finish=stop
+    · model h11 t3 seat3: 32.4s, 150 tokens (4.6 tok/s), finish=stop
+    · model h11 t4 seat4: 30.6s, 1271 tokens (41.5 tok/s), finish=stop
+    · model h11 t5 seat5: 8.2s, 277 tokens (33.9 tok/s), finish=stop
+    · model h11 t6 seat0: 6.0s, 212 tokens (35.4 tok/s), finish=stop
+    · model h11 t7 seat1: 16.3s, 595 tokens (36.5 tok/s), finish=stop
+    · model h11 t8 seat1: 8.1s, 248 tokens (30.5 tok/s), finish=stop
+    · model h11 t9 seat3: 12.1s, 308 tokens (25.5 tok/s), finish=stop
+    · model h11 t10 seat1: 15.5s, 667 tokens (43.1 tok/s), finish=stop
+    · model h12 t1 seat2: 13.4s, 473 tokens (35.2 tok/s), finish=stop
+    · model h12 t2 seat3: 9.3s, 300 tokens (32.3 tok/s), finish=stop
+    · model h12 t3 seat4: 4.1s, 99 tokens (24.4 tok/s), finish=stop
+    · model h12 t4 seat5: 26.9s, 371 tokens (13.8 tok/s), finish=stop
+    · model h12 t5 seat0: 5.1s, 150 tokens (29.3 tok/s), finish=stop
+    · model h12 t6 seat1: 6.9s, 276 tokens (40.2 tok/s), finish=stop
+    · model h12 t7 seat3: 4.4s, 161 tokens (36.6 tok/s), finish=stop
+    · model h12 t8 seat5: 12.1s, 483 tokens (39.8 tok/s), finish=stop
+    · model h12 t9 seat3: 18.5s, 676 tokens (36.6 tok/s), finish=stop
+    · model h13 t1 seat3: 19.5s, 74 tokens (3.8 tok/s), finish=stop
+    · model h13 t2 seat4: 10.1s, 122 tokens (12.1 tok/s), finish=stop
+    · model h13 t3 seat5: 24.3s, 340 tokens (14.0 tok/s), finish=stop
+    · model h13 t4 seat0: 11.8s, 137 tokens (11.6 tok/s), finish=stop
+    · model h13 t5 seat1: 18.0s, 237 tokens (13.2 tok/s), finish=stop
+    · model h13 t6 seat2: 20.9s, 234 tokens (11.2 tok/s), finish=stop
+    · model h13 t7 seat2: 47.1s, 373 tokens (7.9 tok/s), finish=stop
+    · model h13 t8 seat5: 31.9s, 178 tokens (5.6 tok/s), finish=stop
+    · model h13 t9 seat2: 45.8s, 567 tokens (12.4 tok/s), finish=stop
+    · model h13 t10 seat2: 54.7s, 766 tokens (14.0 tok/s), finish=stop
+    · model h13 t11 seat5: 13.0s, 200 tokens (15.3 tok/s), finish=stop
+    · model h14 t1 seat4: 8.9s, 192 tokens (21.6 tok/s), finish=stop
+    · model h14 t2 seat5: 18.6s, 399 tokens (21.5 tok/s), finish=stop
+    · model h14 t3 seat0: 9.6s, 186 tokens (19.3 tok/s), finish=stop
+    · model h14 t4 seat1: 10.5s, 258 tokens (24.7 tok/s), finish=stop
+    · model h14 t5 seat2: 8.7s, 228 tokens (26.1 tok/s), finish=stop
+    · model h14 t6 seat3: 8.1s, 182 tokens (22.6 tok/s), finish=stop
+    · model h14 t7 seat5: 4.4s, 100 tokens (22.9 tok/s), finish=stop
+    · model h14 t8 seat0: 24.6s, 1106 tokens (44.9 tok/s), finish=stop
+    · model h14 t9 seat2: 10.1s, 490 tokens (48.8 tok/s), finish=stop
+    · model h15 t1 seat5: 3.4s, 170 tokens (50.1 tok/s), finish=stop
+    · model h15 t2 seat0: 2.8s, 127 tokens (45.0 tok/s), finish=stop
+    · model h15 t3 seat1: 3.6s, 183 tokens (51.1 tok/s), finish=stop
+    · model h15 t4 seat2: 106.7s, 143 tokens (1.3 tok/s), finish=stop
+    !! estimate failed for act(0, 15, b'\xee\x02\xfe\xa8\xe3\x89\xdb((\xd5#V\xd4\xbe\xcal\x9fC\x97;\x93[\x12\xdb\x04\xea\xc1<\xcb\xccPO', b'\xb3/\xabd\n\xc4\xddV%\xdf\xf8<\xfd\xec\x80\xbc!\xe9\xa4\xad\x1c`\x13Y\xca\xe9x\x00\xda\x1diL', HexBytes('0x34da2ff70adb6b5e4bb8297b2a5f8fa2f1774cb200dfc11c6bea8c3b6f90fb7c')): ('0x16534ad8', '0x16534ad8')
+    ! act(0,15) rejected by the table: tx reverted (ErrTurnExpired): act eb33e127e5a03c89c60ac87a7fa85cebf83469e74cc51d625b492dfb3ceca5ef
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 2: chain time 1797253882 is 17s past the deadline; calling actTimeout
+    · model h15 t5 seat3: 6.3s, 110 tokens (17.4 tok/s), finish=stop
+    · model h15 t6 seat4: 65.8s, 502 tokens (7.6 tok/s), finish=stop
+    · model h15 t7 seat4: 11.8s, 410 tokens (34.7 tok/s), finish=stop
+    · model h15 t8 seat5: 6.6s, 234 tokens (35.5 tok/s), finish=stop
+    · model h15 t9 seat1: 5.0s, 160 tokens (31.9 tok/s), finish=stop
+    · model h15 t10 seat4: 12.3s, 515 tokens (41.8 tok/s), finish=stop
+    · model h15 t11 seat4: 10.1s, 482 tokens (47.7 tok/s), finish=stop
+    · model h15 t12 seat5: 7.5s, 285 tokens (37.9 tok/s), finish=stop
+    · model h15 t13 seat1: 5.8s, 255 tokens (43.7 tok/s), finish=stop
+    · model h15 t14 seat4: 62.0s, 1500 tokens (24.2 tok/s), finish=length
+    ! response did not start with a legal MOVE line; re-asking once (6115 bytes, starts b'{"choices":[{"finish_rea')
+    ! response still unparseable after a re-ask; letting the turn time out
+    · turn h15 t14 seat4 abandoned (unparseable twice); no further model calls until the contract moves on
+    ! turn clock expired on seat 4: chain time 1797254109 is 1s past the deadline; calling actTimeout
+    · model h15 t15 seat1: 6.9s, 245 tokens (35.3 tok/s), finish=stop
+    · model h16 t1 seat0: 5.1s, 133 tokens (25.9 tok/s), finish=stop
+    · model h16 t2 seat1: 5.3s, 172 tokens (32.6 tok/s), finish=stop
+    · model h16 t3 seat2: 8.0s, 313 tokens (39.3 tok/s), finish=stop
+    · model h16 t4 seat3: 5.9s, 170 tokens (29.0 tok/s), finish=stop
+    · model h16 t5 seat4: 5.7s, 196 tokens (34.3 tok/s), finish=stop
+    · model h16 t6 seat5: 7.2s, 255 tokens (35.2 tok/s), finish=stop
+    · model h16 t7 seat1: 5.0s, 126 tokens (25.4 tok/s), finish=stop
+    · model h16 t8 seat2: 11.0s, 433 tokens (39.3 tok/s), finish=stop
+    · model h16 t9 seat3: 4.5s, 148 tokens (32.6 tok/s), finish=stop
+    · model h16 t10 seat2: 10.1s, 292 tokens (29.0 tok/s), finish=stop
+    · model h16 t11 seat2: 87.9s, 569 tokens (6.5 tok/s), finish=stop
+    · model h16 t12 seat3: 187.1s, 952 tokens (5.1 tok/s), finish=stop
+    !! estimate failed for act(2, 15, b'\xd2GyW\x00\xa74\x82\x954PD\xb2\x8a\x96\x94\xb8#kw\x8at\x88\xec\xf0\xf2GIK{|W', b'\\?\x9e\xdd2\xb4\x8aJ6\xb5\xac9\xa2\x0c\xac\xe1\x88^A\xe4\x16\xc4\xfe\xf1}\x9a\x89\x90\xe8"\xe1v', HexBytes('0x507859af0756a1d3baee908e2eec4379f0b0c5f3cee0f2edc6d35b99a30190d8')): ('0x16534ad8', '0x16534ad8')
+    ! act(2,15) rejected by the table: tx reverted (ErrTurnExpired): act 8fbfe980aebcfd72bcde83c77435ed94947c953ec1214137304b58692abeb406
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 3: chain time 1797254464 is 98s past the deadline; calling actTimeout
+    · model h17 t1 seat1: 3.4s, 75 tokens (21.8 tok/s), finish=stop
+    · model h17 t2 seat2: 13.2s, 510 tokens (38.5 tok/s), finish=stop
+    · model h17 t3 seat3: 9.7s, 297 tokens (30.7 tok/s), finish=stop
+    · model h17 t4 seat4: 2.6s, 162 tokens (61.4 tok/s), finish=stop
+    · model h17 t5 seat5: 4.4s, 287 tokens (65.4 tok/s), finish=stop
+    · model h17 t6 seat0: 3.8s, 119 tokens (31.7 tok/s), finish=stop
+    · model h17 t7 seat1: 55.2s, 266 tokens (4.8 tok/s), finish=stop
+    · model h17 t8 seat2: 7.4s, 181 tokens (24.5 tok/s), finish=stop
+    · model h18 t1 seat2: 55.4s, 200 tokens (3.6 tok/s), finish=stop
+    · model h18 t2 seat3: 32.3s, 151 tokens (4.7 tok/s), finish=stop
+    · model h18 t3 seat4: 10.3s, 292 tokens (28.4 tok/s), finish=stop
+    · model h18 t4 seat5: 9.3s, 237 tokens (25.5 tok/s), finish=stop
+    · model h18 t5 seat0: 7.7s, 147 tokens (19.1 tok/s), finish=stop
+    · model h18 t6 seat1: 7.5s, 167 tokens (22.3 tok/s), finish=stop
+    · model h18 t7 seat2: 54.3s, 871 tokens (16.0 tok/s), finish=stop
+    · model h18 t8 seat2: 14.4s, 299 tokens (20.8 tok/s), finish=stop
+    · model h18 t9 seat3: 12.4s, 277 tokens (22.3 tok/s), finish=stop
+    · model h18 t10 seat2: 16.4s, 442 tokens (26.9 tok/s), finish=stop
+    · model h18 t11 seat3: 26.8s, 299 tokens (11.2 tok/s), finish=stop
+    · model h19 t1 seat3: 20.4s, 229 tokens (11.2 tok/s), finish=stop
+    · model h19 t2 seat4: 21.2s, 655 tokens (31.0 tok/s), finish=stop
+    · model h19 t3 seat5: 12.7s, 348 tokens (27.5 tok/s), finish=stop
+    · model h19 t4 seat0: 6.8s, 167 tokens (24.7 tok/s), finish=stop
+    · model h19 t5 seat1: 7.5s, 222 tokens (29.8 tok/s), finish=stop
+    · model h19 t6 seat2: 8.1s, 257 tokens (31.9 tok/s), finish=stop
+    · model h19 t7 seat3: 9.3s, 302 tokens (32.5 tok/s), finish=stop
+    · model h19 t8 seat4: 48.9s, 978 tokens (20.0 tok/s), finish=stop
+    · model h19 t9 seat1: 3.5s, 74 tokens (21.4 tok/s), finish=stop
+    · model h19 t10 seat2: 8.3s, 250 tokens (30.1 tok/s), finish=stop
+    · model h19 t11 seat3: 15.6s, 484 tokens (31.0 tok/s), finish=stop
+    · model h19 t12 seat4: 27.1s, 801 tokens (29.5 tok/s), finish=stop
+    · model h19 t13 seat5: 19.0s, 449 tokens (23.6 tok/s), finish=stop
+    · model h19 t14 seat0: 22.3s, 412 tokens (18.5 tok/s), finish=stop
+    · model h19 t15 seat1: 8.7s, 138 tokens (15.9 tok/s), finish=stop
+    · model h19 t16 seat1: 7.6s, 102 tokens (13.5 tok/s), finish=stop
+    · model h19 t17 seat2: 22.4s, 607 tokens (27.1 tok/s), finish=stop
+    · model h19 t18 seat0: 38.2s, 1500 tokens (39.2 tok/s), finish=length
+    ! response did not start with a legal MOVE line; re-asking once (5504 bytes, starts b'{"choices":[{"finish_rea')
+    ! response still unparseable after a re-ask; letting the turn time out
+    · turn h19 t18 seat0 abandoned (unparseable twice); no further model calls until the contract moves on
+    ! turn clock expired on seat 0: chain time 1797255220 is 37s past the deadline; calling actTimeout
+    · model h19 t19 seat1: 44.2s, 519 tokens (11.7 tok/s), finish=stop
+    · model h19 t20 seat2: 17.4s, 344 tokens (19.7 tok/s), finish=stop
+    · model h20 t1 seat4: 12.8s, 97 tokens (7.6 tok/s), finish=stop
+    · model h20 t2 seat5: 10.8s, 174 tokens (16.1 tok/s), finish=stop
+    · model h20 t3 seat0: 7.6s, 70 tokens (9.3 tok/s), finish=stop
+    · model h20 t4 seat1: 9.6s, 143 tokens (14.9 tok/s), finish=stop
+    · model h20 t5 seat2: 14.9s, 263 tokens (17.7 tok/s), finish=stop
+    · model h20 t6 seat3: 8.0s, 121 tokens (15.2 tok/s), finish=stop
+    · model h20 t7 seat1: 72.5s, 100 tokens (1.4 tok/s), finish=stop
+    · model h20 t8 seat2: 13.4s, 175 tokens (13.0 tok/s), finish=stop
+    · model h20 t9 seat1: 12.6s, 205 tokens (16.2 tok/s), finish=stop
+    · model h21 t1 seat5: 46.2s, 763 tokens (16.5 tok/s), finish=stop
+    · model h21 t2 seat0: 6.9s, 80 tokens (11.5 tok/s), finish=stop
+    · model h21 t3 seat1: 35.3s, 271 tokens (7.7 tok/s), finish=stop
+    · model h21 t4 seat2: 126.6s, 360 tokens (2.8 tok/s), finish=stop
+    !! estimate failed for act(2, 15, b'\xec\x19\x83\xa47\x92\xaf\x89\xa0\x90\x81\x02a\xa2\xb4hN\xd598\xd3\xad\xfcF\xa6P\xc7Q\x0b\x01\x19!', b"\x83\xed\xf0\x1a.\xae\xa1\x1c\xa1\x8a\xc4N\x16\x84P\x00LT\xadX\xb4\x85\x15'\x10CT4\xca\x92w\xff", HexBytes('0xd8c608b24afe4a8d6263bad03f5d25ccc1bfb6aaaedc8002487585ab4a6c1631')): ('0x16534ad8', '0x16534ad8')
+    ! act(2,15) rejected by the table: tx reverted (ErrTurnExpired): act 51d90af72bc847cbaf01186cbf0cf99f802ac3bf0b3687c2173addb309c5fd5e
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 2: chain time 1797255666 is 37s past the deadline; calling actTimeout
+    · model h21 t5 seat3: 8.8s, 119 tokens (13.5 tok/s), finish=stop
+    · model h21 t6 seat4: 13.3s, 229 tokens (17.2 tok/s), finish=stop
+    · model h21 t7 seat5: 5.7s, 92 tokens (16.2 tok/s), finish=stop
+    · model h21 t8 seat1: 13.0s, 266 tokens (20.5 tok/s), finish=stop
+    · model h22 t1 seat0: 5.2s, 64 tokens (12.3 tok/s), finish=stop
+    · model h22 t2 seat1: 14.1s, 186 tokens (13.2 tok/s), finish=stop
+    · model h22 t3 seat2: 12.4s, 167 tokens (13.5 tok/s), finish=stop
+    · model h22 t4 seat3: 10.8s, 164 tokens (15.2 tok/s), finish=stop
+    · model h22 t5 seat4: 13.5s, 257 tokens (19.1 tok/s), finish=stop
+    · model h22 t6 seat5: 12.0s, 256 tokens (21.3 tok/s), finish=stop
+    · model h22 t7 seat1: 12.1s, 207 tokens (17.1 tok/s), finish=stop
+    · model h23 t1 seat1: 5.1s, 73 tokens (14.3 tok/s), finish=stop
+    · model h23 t2 seat2: 23.7s, 502 tokens (21.2 tok/s), finish=stop
+    · model h23 t3 seat3: 7.4s, 109 tokens (14.8 tok/s), finish=stop
+    · model h23 t4 seat4: 12.0s, 175 tokens (14.6 tok/s), finish=stop
+    · model h23 t5 seat5: 3.7s, 61 tokens (16.5 tok/s), finish=stop
+    · model h23 t6 seat0: 8.3s, 223 tokens (26.9 tok/s), finish=stop
+    · model h23 t7 seat1: 7.3s, 205 tokens (28.1 tok/s), finish=stop
+    · model h23 t8 seat1: 11.2s, 366 tokens (32.7 tok/s), finish=stop
+    · model h23 t9 seat2: 7.2s, 187 tokens (26.1 tok/s), finish=stop
+    · model h23 t10 seat1: 19.2s, 674 tokens (35.0 tok/s), finish=stop
+    · model h23 t11 seat1: 113.5s, 339 tokens (3.0 tok/s), finish=stop
+    !! estimate failed for act(1, 15, b'\x95(\xfb9\t%oL\xc1\x8a\xdb$\x82u\x9c\xca\xb2\xdbf\x13~E\x95\xc5q\xc1\xccM\xdb0\xf6\x9c', b'\xa4\xa4w\xfe\xd5\xfc\xae\xd0\x0cM&_\x14\xf9\x8d\x1b\xd8\xa8\xd3g\xb6\x83+\xf8\xf8\xc3dB SU\xc4', HexBytes('0x9496838e051f7860c21222d84c4887a370a462e8b511048958b9739e3fb8536b')): ('0x16534ad8', '0x16534ad8')
+    ! act(1,15) rejected by the table: tx reverted (ErrTurnExpired): act e0f912bf886d99a4bfc1961976314cb4975e2bafb9601191daa2f7652d8e06c1
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 1: chain time 1797256015 is 24s past the deadline; calling actTimeout
+    · model h23 t12 seat2: 9.3s, 167 tokens (18.0 tok/s), finish=stop
+    · model h23 t13 seat1: 21.5s, 556 tokens (25.9 tok/s), finish=stop
+    · model h24 t1 seat2: 10.3s, 238 tokens (23.1 tok/s), finish=stop
+    · model h24 t2 seat3: 8.0s, 193 tokens (24.2 tok/s), finish=stop
+    · model h24 t3 seat4: 6.8s, 185 tokens (27.3 tok/s), finish=stop
+    · model h24 t4 seat5: 5.7s, 153 tokens (26.9 tok/s), finish=stop
+    · model h24 t5 seat0: 3.1s, 43 tokens (13.7 tok/s), finish=stop
+    · model h24 t6 seat1: 11.2s, 428 tokens (38.1 tok/s), finish=stop
+    · model h25 t1 seat3: 3.3s, 71 tokens (21.5 tok/s), finish=stop
+    · model h25 t2 seat4: 7.3s, 241 tokens (33.2 tok/s), finish=stop
+    · model h25 t3 seat5: 14.4s, 440 tokens (30.6 tok/s), finish=stop
+    · model h25 t4 seat0: 4.9s, 128 tokens (26.3 tok/s), finish=stop
+    · model h25 t5 seat1: 6.0s, 213 tokens (35.3 tok/s), finish=stop
+    · model h25 t6 seat2: 7.1s, 230 tokens (32.4 tok/s), finish=stop
+    · model h25 t7 seat2: 8.8s, 295 tokens (33.5 tok/s), finish=stop
+    · model h25 t8 seat5: 8.9s, 205 tokens (23.0 tok/s), finish=stop
+    · model h26 t1 seat4: 3.6s, 90 tokens (25.3 tok/s), finish=stop
+    · model h26 t2 seat5: 14.6s, 710 tokens (48.5 tok/s), finish=stop
+    · model h26 t3 seat0: 2.4s, 143 tokens (59.3 tok/s), finish=stop
+    · model h26 t4 seat1: 3.4s, 219 tokens (63.6 tok/s), finish=stop
+    · model h26 t5 seat2: 5.8s, 442 tokens (75.8 tok/s), finish=stop
+    · model h26 t6 seat3: 2.6s, 145 tokens (55.7 tok/s), finish=stop
+    · model h26 t7 seat5: 4.4s, 108 tokens (24.6 tok/s), finish=stop
+    · model h26 t8 seat1: 3.6s, 250 tokens (70.0 tok/s), finish=stop
+    · model h26 t9 seat2: 5.4s, 321 tokens (59.4 tok/s), finish=stop
+    · model h26 t10 seat1: 5.5s, 498 tokens (89.8 tok/s), finish=stop
+    · model h27 t1 seat5: 11.5s, 905 tokens (79.0 tok/s), finish=stop
+    · model h27 t2 seat0: 3.6s, 255 tokens (70.1 tok/s), finish=stop
+    · model h27 t3 seat1: 9.7s, 372 tokens (38.5 tok/s), finish=stop
+    · model h27 t4 seat2: 8.8s, 458 tokens (51.9 tok/s), finish=stop
+    · model h27 t5 seat3: 5.9s, 344 tokens (58.4 tok/s), finish=stop
+    · model h27 t6 seat4: 3.9s, 239 tokens (61.8 tok/s), finish=stop
+    · model h27 t7 seat5: 2.4s, 110 tokens (45.6 tok/s), finish=stop
+    · model h27 t8 seat1: 6.3s, 546 tokens (87.0 tok/s), finish=stop
+    · model h28 t1 seat0: 3.3s, 55 tokens (16.5 tok/s), finish=stop
+    · model h28 t2 seat1: 4.1s, 92 tokens (22.4 tok/s), finish=stop
+    · model h28 t3 seat2: 5.0s, 137 tokens (27.4 tok/s), finish=stop
+    · model h28 t4 seat3: 5.8s, 144 tokens (24.8 tok/s), finish=stop
+    · model h28 t5 seat4: 6.2s, 188 tokens (30.1 tok/s), finish=stop
+    · model h28 t6 seat5: 5.4s, 150 tokens (27.7 tok/s), finish=stop
+    · model h28 t7 seat1: 6.4s, 191 tokens (30.0 tok/s), finish=stop
+    · model h28 t8 seat1: 3.3s, 74 tokens (22.5 tok/s), finish=stop
+    · model h28 t9 seat2: 7.3s, 320 tokens (43.7 tok/s), finish=stop
+    · model h28 t10 seat1: 2.3s, 124 tokens (52.9 tok/s), finish=stop
+    · model h29 t1 seat1: 2.9s, 112 tokens (39.1 tok/s), finish=stop
+    · model h29 t2 seat2: 2.7s, 139 tokens (50.9 tok/s), finish=stop
+    · model h29 t3 seat3: 3.7s, 170 tokens (46.5 tok/s), finish=stop
+    · model h29 t4 seat4: 2.8s, 160 tokens (57.2 tok/s), finish=stop
+    · model h29 t5 seat5: 2.6s, 135 tokens (52.9 tok/s), finish=stop
+    · model h29 t6 seat0: 4.8s, 291 tokens (60.2 tok/s), finish=stop
+    · model h29 t7 seat1: 4.2s, 259 tokens (62.3 tok/s), finish=stop
+    · model h29 t8 seat1: 2.5s, 138 tokens (55.5 tok/s), finish=stop
+    · model h29 t9 seat2: 3.2s, 225 tokens (71.0 tok/s), finish=stop
+    · model h29 t10 seat3: 3.9s, 247 tokens (63.1 tok/s), finish=stop
+    · model h29 t11 seat1: 3.3s, 266 tokens (80.5 tok/s), finish=stop
+    · model h29 t12 seat2: 6.2s, 529 tokens (85.0 tok/s), finish=stop
+    · model h29 t13 seat3: 10.1s, 865 tokens (85.7 tok/s), finish=stop
+    · model h29 t14 seat2: 263.7s, 598 tokens (2.3 tok/s), finish=stop
+    !! estimate failed for act(3, 1, b"]8\xf6\xd5\xc0\xa7\xf4\xf8=\x19/9\xd3\xd0X\xaf\x15~\xdd,tP\xe5MnO'\x0cT\xfe\xae)", b'\x02q\x088\xfa\x1a\x11VFq\xc6\x02\xe0\xfd\xf2\x8a\xa0P\x91\xbd1\xeb\x84u\x8c~\xf4\x10\t\x01m#', HexBytes('0xd3f961ada1edf7110fb88c19997029bb1be4f00dae71abf3bcb67d4d419518d7')): ('0x16534ad8', '0x16534ad8')
+    ! act(3,1) rejected by the table: tx reverted (ErrTurnExpired): act ba1835050434e725fcf074b859d1fe356cff49f58182d1937661cf150ac0573e
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 2: chain time 1797256644 is 175s past the deadline; calling actTimeout
+    · model h29 t15 seat3: 801.6s, 1500 tokens (1.9 tok/s), finish=length
+    ! response did not start with a legal MOVE line; re-asking once (5144 bytes, starts b'{"choices":[{"finish_rea')
+    !! estimate failed for act(1, 15, b'\xd3s\x186\xb2\xb4\x95\xf6\x8c\x9b\x9f\x98)+\xec\x8b\xf2\x93\x92\x8eD\xab\xd2Q\xe5\xf9\x88\xc4.v\xecA', b'\x14\xb82\xcc\x85~\xb4\x1a\xca\xb2\xf7i_s\xaa\x91V\xf2B\xf6\xc7\xd6\xd8\x13\xd5\x93\xdf\xf4R\xf0k\x17', HexBytes('0xf80ef6a2997029d9e4d41d65f673617efabc857981abc89810d79cca8d1d8d8f')): ('0x16534ad8', '0x16534ad8')
+    ! act(1,15) rejected by the table: tx reverted (ErrTurnExpired): act 0dc76a1662cff52e2c84e16f3fc69014e5c94712b0190bba6d968c665a762847
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 3: chain time 1797257514 is 779s past the deadline; calling actTimeout
+    · model h30 t1 seat3: 11.3s, 180 tokens (15.9 tok/s), finish=stop
+    · model h30 t2 seat4: 19.3s, 400 tokens (20.7 tok/s), finish=stop
+    · model h30 t3 seat5: 8.3s, 120 tokens (14.4 tok/s), finish=stop
+    · model h30 t4 seat0: 7.1s, 124 tokens (17.5 tok/s), finish=stop
+    · model h30 t5 seat2: 49.9s, 1425 tokens (28.5 tok/s), finish=stop
+    · model h30 t6 seat3: 13.3s, 226 tokens (17.0 tok/s), finish=stop
+    · model h30 t7 seat4: 12.7s, 306 tokens (24.0 tok/s), finish=stop
+    · model h30 t8 seat2: 11.2s, 217 tokens (19.4 tok/s), finish=stop
+    · model h30 t9 seat4: 206.5s, 608 tokens (2.9 tok/s), finish=stop
+    !! estimate failed for act(0, 15, b'\x9fb\xe8\x7fFYg\x12\xa3)\xbe\x13\x87&\xe2\x9dc\x1d(\xf0\x88{FU\xe6]\xc5\xab\x89\x00\xa9\xb9', b'w.\x8b\xda\x8b\xeer\xce\xa9\xb5P\x82\xe3E\xd9\xb8Gn4\xb1C\xf5\xfc{\xd8\xff\x07\xf9$\xabP\x18', HexBytes('0x8728fb3579797987f9d8a0cf38e3ddc2bd14bf0c03f633e1f9c39df722211f72')): ('0x16534ad8', '0x16534ad8')
+    ! act(0,15) rejected by the table: tx reverted (ErrTurnExpired): act 4501fb3f67e74cbd8ab525c3a2793f4ded42dd10b1844082f9d135d57b2933a5
+    ! the turn is not lost: re-reading state and letting the clock decide
+    ! turn clock expired on seat 4: chain time 1797257859 is 117s past the deadline; calling actTimeout
+    · model h31 t1 seat4: 13.6s, 84 tokens (6.2 tok/s), finish=stop
+    · model h31 t2 seat5: 31.6s, 353 tokens (11.2 tok/s), finish=stop
+    · model h31 t3 seat0: 38.0s, 849 tokens (22.4 tok/s), finish=stop
+    · model h31 t4 seat2: 15.8s, 322 tokens (20.3 tok/s), finish=stop
+    · model h31 t5 seat3: 4.3s, 41 tokens (9.5 tok/s), finish=stop
+    · model h31 t6 seat2: 16.8s, 339 tokens (20.2 tok/s), finish=stop
+    · model h31 t7 seat5: 17.6s, 389 tokens (22.1 tok/s), finish=stop
+    · model h31 t8 seat2: 18.4s, 361 tokens (19.6 tok/s), finish=stop
+    · model h32 t1 seat5: 8.8s, 112 tokens (12.7 tok/s), finish=stop
+    · model h32 t2 seat0: 9.8s, 212 tokens (21.6 tok/s), finish=stop
+    · model h32 t3 seat2: 15.1s, 247 tokens (16.4 tok/s), finish=stop
+    · model h32 t4 seat3: 10.9s, 260 tokens (23.8 tok/s), finish=stop
+    · model h32 t5 seat4: 50.7s, 1500 tokens (29.6 tok/s), finish=length
+    ! response did not start with a legal MOVE line; re-asking once (6030 bytes, starts b'{"choices":[{"finish_rea')
+    ! response still unparseable after a re-ask; letting the turn time out
+    · turn h32 t5 seat4 abandoned (unparseable twice); no further model calls until the contract moves on
+    ! turn clock expired on seat 4: chain time 1797258164 is 8s past the deadline; calling actTimeout
+    · model h32 t6 seat0: 31.7s, 189 tokens (6.0 tok/s), finish=stop
+    · model h33 t1 seat0: 5.2s, 100 tokens (19.4 tok/s), finish=stop
+    · model h33 t2 seat2: 15.1s, 424 tokens (28.2 tok/s), finish=stop
+    · model h33 t3 seat3: 15.4s, 375 tokens (24.4 tok/s), finish=stop
+    · model h33 t4 seat4: 11.4s, 269 tokens (23.5 tok/s), finish=stop
+    · model h33 t5 seat5: 20.1s, 460 tokens (22.9 tok/s), finish=stop
+    · model h33 t6 seat2: 40.0s, 289 tokens (7.2 tok/s), finish=stop
+    · model h33 t7 seat3: 8.2s, 224 tokens (27.4 tok/s), finish=stop
+    · model h33 t8 seat4: 32.0s, 495 tokens (15.5 tok/s), finish=stop
+    · model h33 t9 seat2: 45.7s, 747 tokens (16.3 tok/s), finish=stop
+    · model h33 t10 seat4: 77.0s, 420 tokens (5.5 tok/s), finish=stop
+    · model h33 t11 seat2: 27.4s, 545 tokens (19.9 tok/s), finish=stop
+    · model h34 t1 seat2: 8.8s, 144 tokens (16.3 tok/s), finish=stop
+    · model h34 t2 seat3: 7.0s, 98 tokens (14.1 tok/s), finish=stop
+    · model h34 t3 seat4: 10.2s, 227 tokens (22.3 tok/s), finish=stop
+    · model h34 t4 seat5: 23.9s, 541 tokens (22.6 tok/s), finish=stop
+    · model h34 t5 seat0: 7.9s, 175 tokens (22.2 tok/s), finish=stop
+    · model h35 t1 seat3: 4.4s, 74 tokens (16.8 tok/s), finish=stop
+    · model h35 t2 seat4: 7.0s, 107 tokens (15.2 tok/s), finish=stop
+    · model h35 t3 seat5: 25.3s, 822 tokens (32.5 tok/s), finish=stop
+    · model h35 t4 seat0: 7.0s, 148 tokens (21.0 tok/s), finish=stop
+    · model h35 t5 seat2: 16.9s, 396 tokens (23.4 tok/s), finish=stop
+    · model h36 t1 seat4: 16.0s, 334 tokens (20.9 tok/s), finish=stop
+    · model h36 t2 seat5: 14.8s, 381 tokens (25.7 tok/s), finish=stop
+    · model h36 t3 seat0: 14.7s, 356 tokens (24.3 tok/s), finish=stop
+    · model h36 t4 seat2: 17.2s, 457 tokens (26.6 tok/s), finish=stop
+    · model h36 t5 seat3: 4.5s, 88 tokens (19.4 tok/s), finish=stop
+    · model h36 t6 seat5: 56.4s, 881 tokens (15.6 tok/s), finish=stop
+    · model h36 t7 seat2: 24.3s, 385 tokens (15.8 tok/s), finish=stop
+    · model h36 t8 seat5: 8.6s, 149 tokens (17.3 tok/s), finish=stop
+    · model h36 t9 seat2: 55.6s, 629 tokens (11.3 tok/s), finish=stop
+    · model h37 t1 seat5: 22.9s, 322 tokens (14.1 tok/s), finish=stop
+    · model h37 t2 seat0: 6.8s, 88 tokens (12.9 tok/s), finish=stop
+    · model h37 t3 seat2: 27.6s, 245 tokens (8.9 tok/s), finish=stop
+    · model h37 t4 seat3: 19.6s, 340 tokens (17.3 tok/s), finish=stop
+    · model h37 t5 seat4: 63.8s, 1013 tokens (15.9 tok/s), finish=stop
+    · model h38 t1 seat0: 12.0s, 215 tokens (17.9 tok/s), finish=stop
+    · model h38 t2 seat2: 17.2s, 324 tokens (18.8 tok/s), finish=stop
+    · model h38 t3 seat3: 16.1s, 371 tokens (23.1 tok/s), finish=stop
+    · model h38 t4 seat4: 9.9s, 189 tokens (19.0 tok/s), finish=stop
+    · model h38 t5 seat5: 8.4s, 189 tokens (22.5 tok/s), finish=stop
+    · model h38 t6 seat0: 24.5s, 745 tokens (30.5 tok/s), finish=stop
+Traceback (most recent call last):
+  File "/home/garvis108/projects/mad-holdem/e2e/run_e2e.py", line 696, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ~~~~^^^^^^^^^^^^^^
+  File "/home/garvis108/projects/mad-holdem/e2e/run_e2e.py", line 492, in main
+    runner.run(until_settled=True)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/garvis108/projects/mad-holdem/runner.py", line 1127, in run
+    what = self.step()
+  File "/home/garvis108/projects/mad-holdem/runner.py", line 1108, in step
+    if not self.play_turn():
+           ~~~~~~~~~~~~~~^^
+  File "/home/garvis108/projects/mad-holdem/runner.py", line 888, in play_turn
+    resp = self.model.respond({**fields, "turn_seconds": self._turn_seconds()})
+  File "/home/garvis108/projects/mad-holdem/runner.py", line 380, in respond
+    raise RuntimeError(f"0G router refused the call after 8 attempts: {detail}")
+RuntimeError: 0G router refused the call after 8 attempts: HTTP 429 {"error":{"code":"model_overloaded","message":"The model is temporarily overloaded. Please retry in 30 seconds.","type":"server_error"},"x_0g_trace":{"request_id":"e5804491-a418-49cf-be7c-4577162e1440
+EXIT=1

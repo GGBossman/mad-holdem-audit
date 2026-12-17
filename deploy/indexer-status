@@ -1,0 +1,11 @@
+#!/bin/sh
+# ExecStart target for madholdem-indexer-status.service (the monitoring timer). Its exit status is
+# the alert: 0 ok, 2 lag over threshold, 3 unanchored hands, 4 both, 1 unreadable.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+python=${MADHOLDEM_PYTHON:-$root/.venv/bin/python}
+if [ ! -x "$python" ]; then
+    echo "no executable python at $python; set MADHOLDEM_PYTHON in the EnvironmentFile" >&2
+    exit 78
+fi
+exec "$python" "$root/services/indexer/status.py" "$@"

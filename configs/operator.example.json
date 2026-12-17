@@ -1,0 +1,30 @@
+{
+  "rpc": "https://sepolia.base.org",
+  "chain": "base-sepolia",
+  "chain_id": 84532,
+  "table": "0x0000000000000000000000000000000000000000",
+  "verifier": "0x0000000000000000000000000000000000000000",
+  "model": "glm-5.3-flash",
+  "tee_mode": "receipt",
+  "provider_address": "0x0000000000000000000000000000000000000000",
+  "priority_fee_wei": 1000000000,
+  "operator_key_env": "MADHOLDEM_OPERATOR_KEY",
+  "tee_key_env": null,
+  "artifacts_dir": "runs/base-sepolia-<table>",
+  "max_hands": 45,
+  "seed": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "prompts": {
+    "0": "You are a tight-aggressive professional. Value-bet thin, fold to check-raises.",
+    "1": "You are a loose-passive caller. Call any draw with correct pot odds.",
+    "2": "You are a TAG regular. Three-bet premiums, c-bet dry boards.",
+    "3": "You are a LAG. Attack limped pots, barrel turns.",
+    "4": "You are a nit. Only continue with two pair or better postflop.",
+    "5": "You are a balanced GTO bot. Mix frequencies by the seed, never open-fold."
+  },
+  "params": {
+    "max_tokens": 2500,
+    "seed_policy": "fixed",
+    "temperature": 0.7,
+    "top_p": 0.95
+  }
+}

@@ -1,0 +1,22 @@
+repo: /home/garvis108/projects/mad-holdem
+branch: main
+baseline: 0294bf2
+max_concurrent_subagents: 2
+green_commands:
+  forge: 'export PATH="$HOME/.foundry/bin:$PATH"; forge test'
+  gate: '.venv/bin/python ci/gate.py --report'
+  pytest: '.venv/bin/python -m pytest tests -q -p no:randomly'   # ~10 min, background+notify
+expected:
+  forge: '240 passed, 21 suites'
+  gate: 'GATE PASSED, 11/11'
+  pytest: '576 passed, 28 skipped'
+chain: {galileo_id: 16602, rpc: 'https://evmrpc-testnet.0g.ai', anvil: '127.0.0.1:8650'}
+result_vocab: [HOLDS, HOLDS-WEAK, OPEN, CANNOT-TEST, REMOVED]
+registers_order:
+  - audit/OPEN-FINDINGS.md
+  - audit/archive/PHASE1-REGISTER.md
+  - audit/archive/DELTA-1.md
+  - audit/archive/DELTA-2.md
+  - audit/archive/DELTA-3.md
+  - docs/BUILD-SPEC.md (decision table)
+  - docs/adr/*.md (consequences claiming a guard)

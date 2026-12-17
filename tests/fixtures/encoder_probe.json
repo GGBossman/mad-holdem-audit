@@ -1,0 +1,17 @@
+{
+  "measured_at": "2026-12-13T17:05:00Z",
+  "provider": "0x2161583F7Ba3A01C011987e418f8cE957649348c",
+  "model": "glm-5.3-flash",
+  "signer": "0x878d588e92abede728fe6e76dd46c4d7d1626c96",
+  "response": {
+    "signed": "032a214e93ad28bd7591bfb83d73b6a7d93013970be8f2f0b8d74eced98b0e60",
+    "python": "032a214e93ad28bd7591bfb83d73b6a7d93013970be8f2f0b8d74eced98b0e60",
+    "go_escapehtml": "e18d6318b50d72958aaa45c3d905495f6bd49a660c8f6849cabd75969a50836e"
+  },
+  "request": {
+    "signed": "94ffaf10301afab431f0329644fe6d0a6d7d2746289c7cac92a029372141d05f",
+    "python": "32ad0046f6c8b83fedac6a04be0e2544f120bc04944f1fac22ddf508eba95eb2",
+    "go_escapehtml": "94ffaf10301afab431f0329644fe6d0a6d7d2746289c7cac92a029372141d05f"
+  },
+  "response_content": "MOVE|2|F\npot odds & position decide the hand."
+}

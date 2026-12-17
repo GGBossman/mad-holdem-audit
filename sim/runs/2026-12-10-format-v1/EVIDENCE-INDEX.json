@@ -1,0 +1,15 @@
+{
+ "generated": "2026-12-10",
+ "purpose": "Format v1 evidence. ~20,000 simulated games, heuristic archetypes.",
+ "files": [
+  "results.json (matrix A, ablations B, duplicate dealing C)",
+  "grid.json (KO x payout x horizon, 27 cells, 900 games each)",
+  "horizon.json (INVALID: blind-schedule bug, flat blinds only; kept for the record)",
+  "blindpress.json (blind pressure vs horizon, correct schedules, 1200 games/cell)",
+  "stackdepth.json (stack depth x horizon, 1200 games/cell)"
+ ],
+ "prelock_baselines": {
+  "results.json": "matrix A / ablations B / duplicate C ran on poker_sim.FMT, the PRE-LOCK baseline (30 hands, 1,500 stack, 50/30/20, 10% KO). It is the evidence that led to the lock, not evidence about the locked format. Cite it for the ablation direction (e.g. KO flattens spread, duplicate dealing cuts SD), never for a locked-format magnitude."
+ },
+ "locked_format_constant": "sim/poker_sim.py FMT_V1_LOCKED (held equal to the spec table by tests/test_gp10_format_lock.py)"
+}

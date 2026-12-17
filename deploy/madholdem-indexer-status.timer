@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Mad Holdem indexer health check every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=madholdem-indexer-status.service
+
+[Install]
+WantedBy=timers.target

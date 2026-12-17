@@ -1,0 +1,183 @@
+{
+ "purpose": "Recorded Go 1.22.2 encoding/json SetEscapeHTML(true) output for the canon-v6 corpus, so a CI without Go still fails a drifted encoder.",
+ "go_version": "go1.22.2",
+ "generated_by": "tools/gen_canon_v6_corpus.py",
+ "cases": [
+  {
+   "input": "c00\u0000z",
+   "go_escapehtml": "{\"s\":\"c00\\u0000z\"}"
+  },
+  {
+   "input": "c01\u0001z",
+   "go_escapehtml": "{\"s\":\"c01\\u0001z\"}"
+  },
+  {
+   "input": "c02\u0002z",
+   "go_escapehtml": "{\"s\":\"c02\\u0002z\"}"
+  },
+  {
+   "input": "c03\u0003z",
+   "go_escapehtml": "{\"s\":\"c03\\u0003z\"}"
+  },
+  {
+   "input": "c04\u0004z",
+   "go_escapehtml": "{\"s\":\"c04\\u0004z\"}"
+  },
+  {
+   "input": "c05\u0005z",
+   "go_escapehtml": "{\"s\":\"c05\\u0005z\"}"
+  },
+  {
+   "input": "c06\u0006z",
+   "go_escapehtml": "{\"s\":\"c06\\u0006z\"}"
+  },
+  {
+   "input": "c07\u0007z",
+   "go_escapehtml": "{\"s\":\"c07\\u0007z\"}"
+  },
+  {
+   "input": "c08\bz",
+   "go_escapehtml": "{\"s\":\"c08\\bz\"}"
+  },
+  {
+   "input": "c09\tz",
+   "go_escapehtml": "{\"s\":\"c09\\tz\"}"
+  },
+  {
+   "input": "c0a\nz",
+   "go_escapehtml": "{\"s\":\"c0a\\nz\"}"
+  },
+  {
+   "input": "c0b\u000bz",
+   "go_escapehtml": "{\"s\":\"c0b\\u000bz\"}"
+  },
+  {
+   "input": "c0c\fz",
+   "go_escapehtml": "{\"s\":\"c0c\\fz\"}"
+  },
+  {
+   "input": "c0d\rz",
+   "go_escapehtml": "{\"s\":\"c0d\\rz\"}"
+  },
+  {
+   "input": "c0e\u000ez",
+   "go_escapehtml": "{\"s\":\"c0e\\u000ez\"}"
+  },
+  {
+   "input": "c0f\u000fz",
+   "go_escapehtml": "{\"s\":\"c0f\\u000fz\"}"
+  },
+  {
+   "input": "c10\u0010z",
+   "go_escapehtml": "{\"s\":\"c10\\u0010z\"}"
+  },
+  {
+   "input": "c11\u0011z",
+   "go_escapehtml": "{\"s\":\"c11\\u0011z\"}"
+  },
+  {
+   "input": "c12\u0012z",
+   "go_escapehtml": "{\"s\":\"c12\\u0012z\"}"
+  },
+  {
+   "input": "c13\u0013z",
+   "go_escapehtml": "{\"s\":\"c13\\u0013z\"}"
+  },
+  {
+   "input": "c14\u0014z",
+   "go_escapehtml": "{\"s\":\"c14\\u0014z\"}"
+  },
+  {
+   "input": "c15\u0015z",
+   "go_escapehtml": "{\"s\":\"c15\\u0015z\"}"
+  },
+  {
+   "input": "c16\u0016z",
+   "go_escapehtml": "{\"s\":\"c16\\u0016z\"}"
+  },
+  {
+   "input": "c17\u0017z",
+   "go_escapehtml": "{\"s\":\"c17\\u0017z\"}"
+  },
+  {
+   "input": "c18\u0018z",
+   "go_escapehtml": "{\"s\":\"c18\\u0018z\"}"
+  },
+  {
+   "input": "c19\u0019z",
+   "go_escapehtml": "{\"s\":\"c19\\u0019z\"}"
+  },
+  {
+   "input": "c1a\u001az",
+   "go_escapehtml": "{\"s\":\"c1a\\u001az\"}"
+  },
+  {
+   "input": "c1b\u001bz",
+   "go_escapehtml": "{\"s\":\"c1b\\u001bz\"}"
+  },
+  {
+   "input": "c1c\u001cz",
+   "go_escapehtml": "{\"s\":\"c1c\\u001cz\"}"
+  },
+  {
+   "input": "c1d\u001dz",
+   "go_escapehtml": "{\"s\":\"c1d\\u001dz\"}"
+  },
+  {
+   "input": "c1e\u001ez",
+   "go_escapehtml": "{\"s\":\"c1e\\u001ez\"}"
+  },
+  {
+   "input": "c1f\u001fz",
+   "go_escapehtml": "{\"s\":\"c1f\\u001fz\"}"
+  },
+  {
+   "input": "",
+   "go_escapehtml": "{\"s\":\"\"}"
+  },
+  {
+   "input": "A&K",
+   "go_escapehtml": "{\"s\":\"A\\u0026K\"}"
+  },
+  {
+   "input": "< 20bb",
+   "go_escapehtml": "{\"s\":\"\\u003c 20bb\"}"
+  },
+  {
+   "input": "> 40bb",
+   "go_escapehtml": "{\"s\":\"\\u003e 40bb\"}"
+  },
+  {
+   "input": " ",
+   "go_escapehtml": "{\"s\":\"\\u2028\"}"
+  },
+  {
+   "input": "a b",
+   "go_escapehtml": "{\"s\":\"a\\u2029b\"}"
+  },
+  {
+   "input": "quote \" inside",
+   "go_escapehtml": "{\"s\":\"quote \\\" inside\"}"
+  },
+  {
+   "input": "backslash \\ inside",
+   "go_escapehtml": "{\"s\":\"backslash \\\\ inside\"}"
+  },
+  {
+   "input": "accented éàü Ñ",
+   "go_escapehtml": "{\"s\":\"accented éàü Ñ\"}"
+  },
+  {
+   "input": "CJK 漢字かな",
+   "go_escapehtml": "{\"s\":\"CJK 漢字かな\"}"
+  },
+  {
+   "input": "emoji 😀🃏",
+   "go_escapehtml": "{\"s\":\"emoji 😀🃏\"}"
+  },
+  {
+   "input": "mixed &<>\"\\ é中😀\n\t\b\f",
+   "go_escapehtml": "{\"s\":\"mixed \\u0026\\u003c\\u003e\\\"\\\\\\u2028é中😀\\n\\t\\b\\f\"}"
+  }
+ ]
+}

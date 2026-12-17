@@ -1,0 +1,299 @@
+{
+ "flop_facing_bet": {
+  "hole": [
+   "As",
+   "Ks"
+  ],
+  "messages": [
+   {
+    "content": "You are playing no-limit Texas Hold'em at a six-seat table.\n\nHOW TO REPLY\nReply with exactly two lines and nothing else.\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\n    MOVE|k|s\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\n  s is your size, used only by bet and raise:\n  F means no size, and is required for fold, check and call\n  0 = one third of the pot\n  1 = one half of the pot\n  2 = two thirds of the pot\n  3 = the full pot, or all in if that is everything you have\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\nLine 2 is one short sentence: the reason. Nothing after it.\n\nRULES THAT DECIDE WHAT IS LEGAL\n- Check only if you have nothing to call.\n- Bet only if nobody has bet on this street.\n- Raise only if someone has bet and you still have chips.\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\n\nTIME\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\nnot write more than two lines. Decide and reply.\n\nCARDS As Ks",
+    "role": "system"
+   },
+   {
+    "content": "YOUR STRATEGY\nThe text between the markers is your playing style, chosen by you. Follow it.\n\n--- BEGIN STRATEGY ---\nPlay tight from early position. Value bet top pair. Fold to a big raise.\n--- END STRATEGY ---\n\nTHE TABLE\n\nHand 7 of the game. Street: flop.\nBlinds 10/20. Level 0.\nYou are seat 3, the button, last to act after the flop.\nYour hole cards: Ace of spades, King of spades.\nBoard: Ace of hearts, Seven of diamonds, Two of clubs.\nThe pot is 240.\nIt costs 60 to call.\nThat call is about 25 percent of the pot, so you are getting roughly 125 to 25 on your money.\n\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\n  seat 0: 2,400 behind, 60 in this street, still in\n  seat 1: 2,400 behind, 60 in this street, still in\n  seat 2: 2,400 behind, 60 in this street, folded\n  seat 3 (you): 2,340 behind, 60 in this street, still in, may still raise\n  seat 4: 2,400 behind, 60 in this street, still in\n  seat 5: 2,400 behind, 60 in this street, still in\n\nYou have 2,340 chips behind. The pot is 240.\nThere have been 2 bet or raises on this street.\n\nYOUR MOVE\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence.",
+    "role": "user"
+   }
+  ],
+  "public_state": {
+   "ante": 0,
+   "bb": 20,
+   "board": [
+    "Ah",
+    "7d",
+    "2c"
+   ],
+   "button": 3,
+   "hand": 7,
+   "level": 0,
+   "pot": 240,
+   "raise_count": 2,
+   "seats": [
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 0,
+     "state": "active",
+     "street_contrib": 60
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 1,
+     "state": "active",
+     "street_contrib": 60
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": true,
+     "seat": 2,
+     "state": "folded",
+     "street_contrib": 60
+    },
+    {
+     "can_raise": true,
+     "chips": 2340,
+     "contrib": 60,
+     "folded": false,
+     "seat": 3,
+     "state": "active",
+     "street_contrib": 60
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 4,
+     "state": "active",
+     "street_contrib": 60
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 5,
+     "state": "active",
+     "street_contrib": 60
+    }
+   ],
+   "street": "flop",
+   "street_contrib": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "to_call": 60
+  },
+  "seat": 3,
+  "strategy": "Play tight from early position. Value bet top pair. Fold to a big raise.",
+  "system": "You are playing no-limit Texas Hold'em at a six-seat table.\n\nHOW TO REPLY\nReply with exactly two lines and nothing else.\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\n    MOVE|k|s\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\n  s is your size, used only by bet and raise:\n  F means no size, and is required for fold, check and call\n  0 = one third of the pot\n  1 = one half of the pot\n  2 = two thirds of the pot\n  3 = the full pot, or all in if that is everything you have\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\nLine 2 is one short sentence: the reason. Nothing after it.\n\nRULES THAT DECIDE WHAT IS LEGAL\n- Check only if you have nothing to call.\n- Bet only if nobody has bet on this street.\n- Raise only if someone has bet and you still have chips.\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\n\nTIME\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\nnot write more than two lines. Decide and reply.\n\nCARDS As Ks",
+  "user": "YOUR STRATEGY\nThe text between the markers is your playing style, chosen by you. Follow it.\n\n--- BEGIN STRATEGY ---\nPlay tight from early position. Value bet top pair. Fold to a big raise.\n--- END STRATEGY ---\n\nTHE TABLE\n\nHand 7 of the game. Street: flop.\nBlinds 10/20. Level 0.\nYou are seat 3, the button, last to act after the flop.\nYour hole cards: Ace of spades, King of spades.\nBoard: Ace of hearts, Seven of diamonds, Two of clubs.\nThe pot is 240.\nIt costs 60 to call.\nThat call is about 25 percent of the pot, so you are getting roughly 125 to 25 on your money.\n\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\n  seat 0: 2,400 behind, 60 in this street, still in\n  seat 1: 2,400 behind, 60 in this street, still in\n  seat 2: 2,400 behind, 60 in this street, folded\n  seat 3 (you): 2,340 behind, 60 in this street, still in, may still raise\n  seat 4: 2,400 behind, 60 in this street, still in\n  seat 5: 2,400 behind, 60 in this street, still in\n\nYou have 2,340 chips behind. The pot is 240.\nThere have been 2 bet or raises on this street.\n\nYOUR MOVE\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence."
+ },
+ "preflop_ante_allin_seat": {
+  "hole": [
+   "Td",
+   "Tc"
+  ],
+  "messages": [
+   {
+    "content": "You are playing no-limit Texas Hold'em at a six-seat table.\n\nHOW TO REPLY\nReply with exactly two lines and nothing else.\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\n    MOVE|k|s\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\n  s is your size, used only by bet and raise:\n  F means no size, and is required for fold, check and call\n  0 = one third of the pot\n  1 = one half of the pot\n  2 = two thirds of the pot\n  3 = the full pot, or all in if that is everything you have\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\nLine 2 is one short sentence: the reason. Nothing after it.\n\nRULES THAT DECIDE WHAT IS LEGAL\n- Check only if you have nothing to call.\n- Bet only if nobody has bet on this street.\n- Raise only if someone has bet and you still have chips.\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\n\nTIME\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\nnot write more than two lines. Decide and reply.\n\nCARDS Td Tc",
+    "role": "system"
+   },
+   {
+    "content": "YOUR STRATEGY\nThe text between the markers is your playing style, chosen by you. Follow it.\n\n--- BEGIN STRATEGY ---\nUnder twenty big blinds, shove or fold.\n--- END STRATEGY ---\n\nTHE TABLE\n\nHand 31 of the game. Street: preflop.\nBlinds 25/50, ante 10. Level 2.\nYou are seat 2, the hijack, late position.\nYour hole cards: Ten of diamonds, Ten of clubs.\nBoard: none yet, this is before the flop.\nThe pot is 140.\nIt costs 40 to call.\nThat call is about 29 percent of the pot, so you are getting roughly 129 to 29 on your money.\n\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\n  seat 0: 2,400 behind, 25 in this street, still in\n  seat 1: 2,400 behind, 50 in this street, still in\n  seat 2 (you): 2,400 behind, 50 in this street, folded\n  seat 3: 2,340 behind, 40 in this street, still in, may still raise\n  seat 4: 2,400 behind, 0 in this street, still in\n  seat 5: 2,400 behind, 0 in this street, still in\n\nYou have 2,400 chips behind. The pot is 140.\nThere have been 1 bet or raise on this street.\n\nYOUR MOVE\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence.",
+    "role": "user"
+   }
+  ],
+  "public_state": {
+   "ante": 10,
+   "bb": 50,
+   "board": [],
+   "button": 3,
+   "hand": 31,
+   "level": 2,
+   "pot": 140,
+   "raise_count": 1,
+   "seats": [
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 35,
+     "folded": false,
+     "seat": 0,
+     "state": "active",
+     "street_contrib": 25
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 1,
+     "state": "active",
+     "street_contrib": 50
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": true,
+     "seat": 2,
+     "state": "folded",
+     "street_contrib": 50
+    },
+    {
+     "can_raise": true,
+     "chips": 2340,
+     "contrib": 50,
+     "folded": false,
+     "seat": 3,
+     "state": "active",
+     "street_contrib": 40
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 10,
+     "folded": false,
+     "seat": 4,
+     "state": "active",
+     "street_contrib": 0
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 10,
+     "folded": false,
+     "seat": 5,
+     "state": "active",
+     "street_contrib": 0
+    }
+   ],
+   "street": "preflop",
+   "street_contrib": [
+    25,
+    50,
+    50,
+    40,
+    0,
+    0
+   ],
+   "to_call": 40
+  },
+  "seat": 2,
+  "strategy": "Under twenty big blinds, shove or fold.",
+  "system": "You are playing no-limit Texas Hold'em at a six-seat table.\n\nHOW TO REPLY\nReply with exactly two lines and nothing else.\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\n    MOVE|k|s\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\n  s is your size, used only by bet and raise:\n  F means no size, and is required for fold, check and call\n  0 = one third of the pot\n  1 = one half of the pot\n  2 = two thirds of the pot\n  3 = the full pot, or all in if that is everything you have\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\nLine 2 is one short sentence: the reason. Nothing after it.\n\nRULES THAT DECIDE WHAT IS LEGAL\n- Check only if you have nothing to call.\n- Bet only if nobody has bet on this street.\n- Raise only if someone has bet and you still have chips.\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\n\nTIME\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\nnot write more than two lines. Decide and reply.\n\nCARDS Td Tc",
+  "user": "YOUR STRATEGY\nThe text between the markers is your playing style, chosen by you. Follow it.\n\n--- BEGIN STRATEGY ---\nUnder twenty big blinds, shove or fold.\n--- END STRATEGY ---\n\nTHE TABLE\n\nHand 31 of the game. Street: preflop.\nBlinds 25/50, ante 10. Level 2.\nYou are seat 2, the hijack, late position.\nYour hole cards: Ten of diamonds, Ten of clubs.\nBoard: none yet, this is before the flop.\nThe pot is 140.\nIt costs 40 to call.\nThat call is about 29 percent of the pot, so you are getting roughly 129 to 29 on your money.\n\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\n  seat 0: 2,400 behind, 25 in this street, still in\n  seat 1: 2,400 behind, 50 in this street, still in\n  seat 2 (you): 2,400 behind, 50 in this street, folded\n  seat 3: 2,340 behind, 40 in this street, still in, may still raise\n  seat 4: 2,400 behind, 0 in this street, still in\n  seat 5: 2,400 behind, 0 in this street, still in\n\nYou have 2,400 chips behind. The pot is 140.\nThere have been 1 bet or raise on this street.\n\nYOUR MOVE\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence."
+ },
+ "turn_nothing_to_call": {
+  "hole": [
+   "Qh",
+   "Qd"
+  ],
+  "messages": [
+   {
+    "content": "You are playing no-limit Texas Hold'em at a six-seat table.\n\nHOW TO REPLY\nReply with exactly two lines and nothing else.\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\n    MOVE|k|s\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\n  s is your size, used only by bet and raise:\n  F means no size, and is required for fold, check and call\n  0 = one third of the pot\n  1 = one half of the pot\n  2 = two thirds of the pot\n  3 = the full pot, or all in if that is everything you have\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\nLine 2 is one short sentence: the reason. Nothing after it.\n\nRULES THAT DECIDE WHAT IS LEGAL\n- Check only if you have nothing to call.\n- Bet only if nobody has bet on this street.\n- Raise only if someone has bet and you still have chips.\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\n\nTIME\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\nnot write more than two lines. Decide and reply.\n\nCARDS Qh Qd",
+    "role": "system"
+   },
+   {
+    "content": "YOUR STRATEGY\nThe text between the markers is your playing style, chosen by you. Follow it.\n\n--- BEGIN STRATEGY ---\nCheck when you can. Bet two thirds with top pair.\n--- END STRATEGY ---\n\nTHE TABLE\n\nHand 7 of the game. Street: turn.\nBlinds 10/20. Level 0.\nYou are seat 0, under the gun, first to act before the flop.\nYour hole cards: Queen of hearts, Queen of diamonds.\nBoard: Ace of hearts, Seven of diamonds, Two of clubs, Nine of spades.\nThe pot is 120.\nNothing to call. You may check, or bet if nobody has bet this street.\n\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\n  seat 0 (you): 2,400 behind, 20 in this street, still in\n  seat 1: 2,400 behind, 20 in this street, still in\n  seat 2: 2,400 behind, 0 in this street, folded\n  seat 3: 2,340 behind, 20 in this street, still in, may still raise\n  seat 4: 2,400 behind, 20 in this street, still in\n  seat 5: 2,400 behind, 20 in this street, still in\n\nYou have 2,400 chips behind. The pot is 120.\n\nYOUR MOVE\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence.",
+    "role": "user"
+   }
+  ],
+  "public_state": {
+   "ante": 0,
+   "bb": 20,
+   "board": [
+    "Ah",
+    "7d",
+    "2c",
+    "9s"
+   ],
+   "button": 3,
+   "hand": 7,
+   "level": 0,
+   "pot": 120,
+   "raise_count": 0,
+   "seats": [
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 0,
+     "state": "active",
+     "street_contrib": 20
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 1,
+     "state": "active",
+     "street_contrib": 20
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": true,
+     "seat": 2,
+     "state": "folded",
+     "street_contrib": 0
+    },
+    {
+     "can_raise": true,
+     "chips": 2340,
+     "contrib": 60,
+     "folded": false,
+     "seat": 3,
+     "state": "active",
+     "street_contrib": 20
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 4,
+     "state": "active",
+     "street_contrib": 20
+    },
+    {
+     "can_raise": false,
+     "chips": 2400,
+     "contrib": 60,
+     "folded": false,
+     "seat": 5,
+     "state": "active",
+     "street_contrib": 20
+    }
+   ],
+   "street": "turn",
+   "street_contrib": [
+    20,
+    20,
+    0,
+    20,
+    20,
+    20
+   ],
+   "to_call": 0
+  },
+  "seat": 0,
+  "strategy": "Check when you can. Bet two thirds with top pair.",
+  "system": "You are playing no-limit Texas Hold'em at a six-seat table.\n\nHOW TO REPLY\nReply with exactly two lines and nothing else.\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\n    MOVE|k|s\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\n  s is your size, used only by bet and raise:\n  F means no size, and is required for fold, check and call\n  0 = one third of the pot\n  1 = one half of the pot\n  2 = two thirds of the pot\n  3 = the full pot, or all in if that is everything you have\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\nLine 2 is one short sentence: the reason. Nothing after it.\n\nRULES THAT DECIDE WHAT IS LEGAL\n- Check only if you have nothing to call.\n- Bet only if nobody has bet on this street.\n- Raise only if someone has bet and you still have chips.\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\n\nTIME\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\nnot write more than two lines. Decide and reply.\n\nCARDS Qh Qd",
+  "user": "YOUR STRATEGY\nThe text between the markers is your playing style, chosen by you. Follow it.\n\n--- BEGIN STRATEGY ---\nCheck when you can. Bet two thirds with top pair.\n--- END STRATEGY ---\n\nTHE TABLE\n\nHand 7 of the game. Street: turn.\nBlinds 10/20. Level 0.\nYou are seat 0, under the gun, first to act before the flop.\nYour hole cards: Queen of hearts, Queen of diamonds.\nBoard: Ace of hearts, Seven of diamonds, Two of clubs, Nine of spades.\nThe pot is 120.\nNothing to call. You may check, or bet if nobody has bet this street.\n\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\n  seat 0 (you): 2,400 behind, 20 in this street, still in\n  seat 1: 2,400 behind, 20 in this street, still in\n  seat 2: 2,400 behind, 0 in this street, folded\n  seat 3: 2,340 behind, 20 in this street, still in, may still raise\n  seat 4: 2,400 behind, 20 in this street, still in\n  seat 5: 2,400 behind, 20 in this street, still in\n\nYou have 2,400 chips behind. The pot is 120.\n\nYOUR MOVE\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence."
+ }
+}

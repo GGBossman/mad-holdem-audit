@@ -1,0 +1,104 @@
+{
+  "captured_at": "2026-12-13T16:17:21Z",
+  "provider": "0x2161583F7Ba3A01C011987e418f8cE957649348c",
+  "model": "glm-5.3-flash",
+  "verifiability": "TeeML",
+  "tee_signer": "0x878d588e92abede728fe6e76dd46c4d7d1626c96",
+  "round_trip_seconds": 118.55,
+  "request_canonical": "{\"max_tokens\":1500,\"messages\":[{\"content\":\"You are playing no-limit Texas Hold'em at a six-seat table.\\n\\nHOW TO REPLY\\nReply with exactly two lines and nothing else.\\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\\n    MOVE|k|s\\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\\n  s is your size, used only by bet and raise:\\n  F means no size, and is required for fold, check and call\\n  0 = one third of the pot\\n  1 = one half of the pot\\n  2 = two thirds of the pot\\n  3 = the full pot, or all in if that is everything you have\\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\\nLine 2 is one short sentence: the reason. Nothing after it.\\n\\nRULES THAT DECIDE WHAT IS LEGAL\\n- Check only if you have nothing to call.\\n- Bet only if nobody has bet on this street.\\n- Raise only if someone has bet and you still have chips.\\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\\n\\nTIME\\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\\nnot write more than two lines. Decide and reply.\\n\\nCARDS Ac Ah\",\"role\":\"system\"},{\"content\":\"YOUR STRATEGY\\nThe text between the markers is your playing style, chosen by you. Follow it.\\n\\n--- BEGIN STRATEGY ---\\nYou are seat 3 in a six-seat no-limit hold'em freezeout. Read the pot odds before every decision: call only when your equity against a reasonable range beats the price. Build the pot in thirds with strong made hands and give up when called twice.\\n--- END STRATEGY ---\\n\\nTHE TABLE\\n\\nHand 3 of the game. Street: flop.\\nBlinds 10/20. Level 0.\\nYou are seat 3, the hijack, late position.\\nYour hole cards: Ace of clubs, Ace of hearts.\\nBoard: Ace of hearts, Seven of diamonds, Two of clubs.\\nThe pot is 240.\\nIt costs 20 to call.\\nThat call is about 8 percent of the pot, so you are getting roughly 108 to 8 on your money.\\n\\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\\n  seat 0: 2,380 behind, 0 in this street, folded, may still raise\\n  seat 1: 2,440 behind, 0 in this street, folded, may still raise\\n  seat 2: 2,260 behind, 20 in this street, still in, may still raise\\n  seat 3 (you): 2,200 behind, 40 in this street, still in, may still raise\\n  seat 4: 2,480 behind, 0 in this street, folded, may still raise\\n  seat 5: 2,360 behind, 0 in this street, folded, may still raise\\n\\nYou have 2,200 chips behind. The pot is 240.\\nThere have been 1 bet or raise on this street.\\n\\nYOUR MOVE\\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence.\",\"role\":\"user\"}],\"model\":\"glm-5.3-flash\",\"stream\":false,\"temperature\":0.7,\"top_p\":0.95}",
+  "response_canonical": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"logprobs\":null,\"matched_stop\":154827,\"message\":{\"content\":\"MOVE|4|2\\nTop set on a dry board, so I raise to build the pot while keeping worse aces and draws in.\",\"reasoning_content\":\"I have pocket aces (Ac Ah) on a board of Ah 7d 2c. Wait, the board says Ace of hearts, but I also have Ace of hearts. That's a duplicate card, but let's assume the board is actually something like Ad or the prompt has an error. Regardless, I have three aces \u2014 top set.\\n\\nPot is 240, it costs 20 to call, seat 2 has put in 20 this street, I've put in 40. There's been 1 bet or raise on this street. So seat 2 limped or bet small (20 is the BB size... blinds 10/20, so 20 is a min-bet or a call).\\n\\nI have top set. My strategy says: build the pot in thirds with strong made hands. But there's been a bet \u2014 so I can't bet, I can raise. Raise sizes: 0 = one third pot, 1 = half, 2 = two thirds, 3 = full pot or all-in.\\n\\nWith top set, raising is clearly correct. Build the pot \u2014 raise. My strategy says build in thirds, but with a set on a dry board I could raise bigger. The strategy says \\\"Build the pot in thirds with strong made hands.\\\" So a raise to about... a raise of two-thirds pot? Actually \\\"build the pot in thirds\\\" likely means bet sizing relative to pot. With a raise option, I'd raise to roughly pot-sized or a bit less. Let me raise to two-thirds pot (option 2) or full pot (option 3). Given top set and only 20 to call, a raise to ~pot is standard. My strategy says thirds, so maybe raise by two-thirds pot (option 2). But with a set, slow-playing isn't needed; raising to full pot (3) is fine too. The strategy explicitly says build in thirds, so I'll go with 2 (two-thirds pot raise).\\n\\nActually, let me think: raise size option 2 = raise by two-thirds of the pot. That builds the pot while keeping weaker hands in. That aligns with strategy.\\n\\nMOVE|4|2\",\"role\":\"assistant\"}}],\"created\":1797178640,\"id\":\"chatcmpl-598c3774-d437-4b22-b63c-5307a186d015\",\"metadata\":{\"weight_version\":\"default\",\"weight_versions\":[{\"end\":480,\"start\":0,\"version\":\"default\"}]},\"model\":\"glm-5.3-flash\",\"object\":\"chat.completion\",\"usage\":{\"completion_tokens\":480,\"completion_tokens_details\":{\"reasoning_tokens\":450},\"prompt_tokens\":771,\"prompt_tokens_details\":null,\"reasoning_tokens\":450,\"total_tokens\":1251}}",
+  "req_hash": "e1f57fd65ac1c76bc9972eff6701c40cc5d499d08ffb2e3f31b54c6f5b6fe26c",
+  "resp_hash": "4251b117fb227bd994d9e1995b0e220297e3360b47a3ef04f09948c0432f2d50",
+  "signature": "0x958b6ccca648be22c6bf02bd3a72672d6b2cc060fe1fe3ab9ac059472dd85c2c4fca2e81af177cf806a4db9a156b4f5710e5485ffa75de0a763601b4a51234e41b",
+  "signed_text": "e1f57fd65ac1c76bc9972eff6701c40cc5d499d08ffb2e3f31b54c6f5b6fe26c:4251b117fb227bd994d9e1995b0e220297e3360b47a3ef04f09948c0432f2d50",
+  "signer": "0x878d588e92abede728fe6e76dd46c4d7d1626c96",
+  "envelope_version": "envelope-v1",
+  "canon": "mad-holdem/canon/v5",
+  "public_state": {
+    "ante": 0,
+    "bb": 20,
+    "board": [
+      "Ah",
+      "7d",
+      "2c"
+    ],
+    "button": 4,
+    "hand": 3,
+    "level": 0,
+    "seats": [
+      {
+        "can_raise": true,
+        "chips": 2380,
+        "contrib": 20,
+        "folded": true,
+        "seat": 0,
+        "state": "folded",
+        "street_contrib": 0
+      },
+      {
+        "can_raise": true,
+        "chips": 2440,
+        "contrib": 40,
+        "folded": true,
+        "seat": 1,
+        "state": "folded",
+        "street_contrib": 0
+      },
+      {
+        "can_raise": true,
+        "chips": 2260,
+        "contrib": 60,
+        "folded": false,
+        "seat": 2,
+        "state": "active",
+        "street_contrib": 20
+      },
+      {
+        "can_raise": true,
+        "chips": 2200,
+        "contrib": 80,
+        "folded": false,
+        "seat": 3,
+        "state": "active",
+        "street_contrib": 40
+      },
+      {
+        "can_raise": true,
+        "chips": 2480,
+        "contrib": 20,
+        "folded": true,
+        "seat": 4,
+        "state": "folded",
+        "street_contrib": 0
+      },
+      {
+        "can_raise": true,
+        "chips": 2360,
+        "contrib": 20,
+        "folded": true,
+        "seat": 5,
+        "state": "folded",
+        "street_contrib": 0
+      }
+    ],
+    "street": "flop",
+    "to_call": 20,
+    "pot": 240,
+    "raise_count": 1,
+    "street_contrib": [
+      0,
+      0,
+      20,
+      40,
+      0,
+      0
+    ]
+  },
+  "strategy": "You are seat 3 in a six-seat no-limit hold'em freezeout. Read the pot odds before every decision: call only when your equity against a reasonable range beats the price. Build the pot in thirds with strong made hands and give up when called twice.",
+  "seat": 3,
+  "hole_cards": [
+    "Ac",
+    "Ah"
+  ],
+  "response_raw": "{\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"logprobs\":null,\"matched_stop\":154827,\"message\":{\"content\":\"MOVE|4|2\\nTop set on a dry board, so I raise to build the pot while keeping worse aces and draws in.\",\"reasoning_content\":\"I have pocket aces (Ac Ah) on a board of Ah 7d 2c. Wait, the board says Ace of hearts, but I also have Ace of hearts. That's a duplicate card, but let's assume the board is actually something like Ad or the prompt has an error. Regardless, I have three aces \u2014 top set.\\n\\nPot is 240, it costs 20 to call, seat 2 has put in 20 this street, I've put in 40. There's been 1 bet or raise on this street. So seat 2 limped or bet small (20 is the BB size... blinds 10/20, so 20 is a min-bet or a call).\\n\\nI have top set. My strategy says: build the pot in thirds with strong made hands. But there's been a bet \u2014 so I can't bet, I can raise. Raise sizes: 0 = one third pot, 1 = half, 2 = two thirds, 3 = full pot or all-in.\\n\\nWith top set, raising is clearly correct. Build the pot \u2014 raise. My strategy says build in thirds, but with a set on a dry board I could raise bigger. The strategy says \\\"Build the pot in thirds with strong made hands.\\\" So a raise to about... a raise of two-thirds pot? Actually \\\"build the pot in thirds\\\" likely means bet sizing relative to pot. With a raise option, I'd raise to roughly pot-sized or a bit less. Let me raise to two-thirds pot (option 2) or full pot (option 3). Given top set and only 20 to call, a raise to ~pot is standard. My strategy says thirds, so maybe raise by two-thirds pot (option 2). But with a set, slow-playing isn't needed; raising to full pot (3) is fine too. The strategy explicitly says build in thirds, so I'll go with 2 (two-thirds pot raise).\\n\\nActually, let me think: raise size option 2 = raise by two-thirds of the pot. That builds the pot while keeping weaker hands in. That aligns with strategy.\\n\\nMOVE|4|2\",\"role\":\"assistant\"}}],\"created\":1797178640,\"id\":\"chatcmpl-598c3774-d437-4b22-b63c-5307a186d015\",\"metadata\":{\"weight_version\":\"default\",\"weight_versions\":[{\"end\":480,\"start\":0,\"version\":\"default\"}]},\"model\":\"glm-5.3-flash\",\"object\":\"chat.completion\",\"usage\":{\"completion_tokens\":480,\"completion_tokens_details\":{\"reasoning_tokens\":450},\"prompt_tokens\":771,\"prompt_tokens_details\":null,\"reasoning_tokens\":450,\"total_tokens\":1251}}"
+}

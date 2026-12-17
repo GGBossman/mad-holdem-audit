@@ -1,0 +1,120 @@
+finding_id	severity	status	commit	test	adr	evidence	owner	note
+D1-1	High	accepted			docs/adr/0017-minimal-enforcement.md,docs/adr/0020-findings-ledger-and-accepted-risk.md	audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/DELTA-1.md	Stephen	accepted permanently 2026-12-15: anchor + 0G bodies + bundleRef; act-time ecrecover rejected on gas
+R-05	High	accepted			docs/adr/0017-minimal-enforcement.md,docs/adr/0020-findings-ledger-and-accepted-risk.md	audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/PHASE1-REGISTER.md	Stephen	accepted under the D1-1 clause: a withheld preimage is reported by pp-verify, not collectable
+AUD2-P1	High	accepted			docs/adr/0017-minimal-enforcement.md,docs/adr/0020-findings-ledger-and-accepted-risk.md	audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	Stephen	premise void: act() never verified a signature; ADR-0017 forbids adding one
+ENCODER-1	High	fixed	59b4c45	tests/test_canon_v6_go_parity.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+C01-F4	High	fixed	b9f0225	tests/contracts/V4CourtGap.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+C01-F2	High	fixed	cf8e173	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F2	High	fixed	cf8e173	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+R-01	Critical	fixed	d730b94	tests/contracts/ReceiptVerifier.t.sol		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-02	Critical	fixed	331c141	tests/contracts/BondWindow.t.sol		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-03	Critical	fixed	6d05bff	tests/contracts/BondFloor.t.sol		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-04	High	fixed	115c53b	tests/contracts/BondWindow.t.sol		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-07	High	fixed	d730b94	tests/test_gp06_verify.py		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+C-01	High	fixed	5ffef79	tests/contracts/V4CourtGap.t.sol		audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+AUD3-F1-RESIDUAL	Medium	fixed	2780e6c	tests/test_0g_document_binding.py		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+D3-01	Medium	accepted			docs/adr/0017-minimal-enforcement.md	audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/DELTA-3.md	Stephen	no change: escape is reachable only after an operator stall; settleAbandoned returns the bond
+D3-02	Medium	accepted			docs/adr/0017-minimal-enforcement.md	audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/DELTA-3.md	Stephen	no change: same B.10 case as D3-01
+AUD3-F1	Medium	fixed	4f081e2	tests/contracts/CourtConformance.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+D1-D1-2	Medium	fixed	af89153	tests/contracts/DuplicateHash.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+D2-F-1	Medium	fixed	115c53b	tests/contracts/BondWindow.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/DELTA-2.md	-	fails-before/passes-after test named in the commit subject
+D2-F-2	Medium	fixed	331c141	tests/contracts/BondWindow.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/DELTA-2.md	-	fails-before/passes-after test named in the commit subject
+AUD1-01	Medium	fixed	f403854	tests/contracts/Adr0017Lifecycle.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+AUD2-01	Medium	fixed	f403854	tests/contracts/Adr0017Lifecycle.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+R-06	Medium	fixed	fe13bcc	tests/contracts/ContractV2.t.sol::test_turn_clock_has_a_floor		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-08	Medium	fixed	96984f6	tests/test_gp06_verify.py		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-11	Medium	fixed	d730b94	tests/contracts/ContractV2.t.sol::test_escape_does_not_brick_settle		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+D1-2	Medium	fixed	af89153	tests/contracts/DuplicateHash.t.sol		audit/archive/DELTA-1.md	-	fails-before/passes-after test named in the commit subject
+CANRAISE-1	Low	fixed	b5bca2c	tests/contracts/AuditRegressions.t.sol::test_a_blind_emptied_seat_is_published_cannot_raise		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+POKER-F5	Low	fixed	1ecdbcd	tests/contracts/PokerEdgeCases.t.sol		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+POKER-F6	Low	fixed	1ecdbcd	tests/contracts/PokerEdgeCases.t.sol		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+POKER-F4	n/a	removed	dad584b			audit/OPEN-FINDINGS.md	-	owner ruled the house never shows a card; showCard deleted
+AUD5-F1	n/a	fixed	ae45922	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F3	n/a	fixed	ae45922	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F4	n/a	fixed	ae45922	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F5	n/a	fixed	ae45922	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F7	n/a	fixed	ae45922	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F8	n/a	fixed	583d017	tests/test_gp06_verify.py::test_the_pinned_canon_version_is_the_manifest_hash		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F10	n/a	fixed	583d017	tests/test_cards_spelling.py::test_pp_verify_refuses_a_second_contradicting_line		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F11	n/a	fixed	583d017	tests/test_gp06_verify.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F9	n/a	fixed	59b4c45	tests/test_cards_spelling.py::test_the_manifest_exists_and_is_named_v6		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F8-RESIDUAL	n/a	property			docs/adr/0020-findings-ledger-and-accepted-risk.md	verify/CIRCLE-MAP.md	-	accepted property: view_root/turn_nonce are not in the canon-v4+ body; VIEW_ROOT reports what it examined
+ERASURE-RESIDUAL	n/a	property			docs/adr/0020-findings-ledger-and-accepted-risk.md	verify/CIRCLE-MAP.md	-	accepted property: a deleted hand plus its moves is a shorter game without an external anchor
+AUD2-02	Low	fixed	eeeb6b7	tests/contracts/AbandonedTable.t.sol::test_act_after_settle_abandoned_reverts		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+AUD1-03	Low	deploy-guard	7a63e33	tests/test_deploy_script.py::test_deploy_refuses_a_bond_below_the_escrow	docs/adr/0017-minimal-enforcement.md	deploy.py; tests/test_deploy_script.py	-	deploy.py guard; no contract bytecode
+AUD1-04	Low	deploy-guard	0985bd7	tests/test_deploy_script.py::test_token_probe_skip_is_fatal_for_a_real_token	docs/adr/0017-minimal-enforcement.md	deploy.py; tests/test_deploy_script.py	-	deploy.py guard; no contract bytecode
+AUD3-F4	Info	accepted			docs/adr/0017-minimal-enforcement.md	audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	Stephen	accepted: uncapped onFraud grief still lands the slash inside EIP-150 1/64
+D2-F-4	Low	deploy-guard	666c3a2	tests/test_deploy_script.py::test_two_registries_may_not_share_a_vault	docs/adr/0017-minimal-enforcement.md	deploy.py; tests/test_deploy_script.py	-	deploy.py guard; no contract bytecode
+D3-03	Low	deploy-guard	666c3a2	tests/test_deploy_script.py::test_two_registries_may_not_share_a_vault	docs/adr/0017-minimal-enforcement.md	deploy.py; tests/test_deploy_script.py	-	deploy.py guard; no contract bytecode
+AUD1-02	Low	deploy-guard	666c3a2	tests/test_deploy_script.py::test_two_registries_may_not_share_a_vault	docs/adr/0017-minimal-enforcement.md	deploy.py; tests/test_deploy_script.py	-	deploy.py guard; no contract bytecode
+CONFISCATE-LABEL	Low	fixed	b3c6310	tests/contracts/HeldPayout.t.sol::test_confiscate_before_settlement_refunds_the_payers		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+STATE-PARITY	n/a	fixed	171fb37	tests/test_state_replay_parity.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+POKER-F3	n/a	fixed	0b472c6	tests/test_runner_never_rewrites_a_move.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+POKER-F1	n/a	fixed	0b472c6	tests/contracts/PokerRulesFix.t.sol::test_the_button_never_repeats_after_a_bust		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+POKER-F2	n/a	fixed	0b472c6	tests/contracts/PokerRulesFix.t.sol		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD3-F2	Low	fixed	4f081e2	tests/contracts/CourtConformance.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+AUD3-F3	Info	fixed	4f081e2	tests/contracts/CourtConformance.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+D2-F-3	Low	fixed	6d05bff	tests/contracts/BondFloor.t.sol		audit/OPEN-FINDINGS.md; audit/archive/OPEN-FINDINGS-2026-12-13.md; audit/archive/DELTA-2.md	-	fails-before/passes-after test named in the commit subject
+INDEXER-DECODE	n/a	fixed	6adda39	tests/test_indexer_decode.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+AUD5-F6	n/a	fixed	2265f8a	tests/test_pp_verify_prompt_clean.py		audit/OPEN-FINDINGS.md	-	fails-before/passes-after test named in the commit subject
+C01-F2-RESIDUAL	n/a	fixed	583d017	tests/test_gp06_verify.py		audit/archive/OPEN-FINDINGS-2026-12-13.md	-	fails-before/passes-after test named in the commit subject
+PROBE-F2-DELETED	n/a	removed	748ad14			audit/archive/OPEN-FINDINGS-2026-12-13.md	-	deleted e2e/probe_f2_slash.py: it could only exit 1
+G-01	n/a	fixed	d730b94	tests/test_gate_catches_bugs.py		audit/archive/GATE-FINDING-G-01.md	-	fails-before/passes-after test named in the commit subject
+R-09	Low	fixed	668100c	tests/test_gp06_verify.py::TestLiveChain::test_a_verifier_that_does_not_govern_the_table_is_refused		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-10	Low	fixed	d730b94	tests/test_gp06_verify.py		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-12	Low	fixed	d730b94	tests/contracts/ContractV2.t.sol::test_orphan_layer_is_paid		audit/archive/PHASE1-REGISTER.md	-	fails-before/passes-after test named in the commit subject
+R-13	Low	deploy-guard	962b65c	tests/test_deploy_script.py::test_check_refuses_a_registry_pointing_at_nothing	docs/adr/0017-minimal-enforcement.md	deploy.py; tests/test_deploy_script.py	-	deploy.py guard; no contract bytecode
+ADR-0002-1	n/a	property			docs/adr/0002-verifier-independence.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0002-2	n/a	property			docs/adr/0002-verifier-independence.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0003-1	n/a	property			docs/adr/0003-golden-paths-change-only-with-proof.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0003-2	n/a	property			docs/adr/0003-golden-paths-change-only-with-proof.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0004-1	n/a	property			docs/adr/0004-chain-is-the-referee.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: CANNOT-TEST
+ADR-0004-2	n/a	property			docs/adr/0004-chain-is-the-referee.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0005-1	n/a	property			docs/adr/0005-guards-are-unbypassable.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0005-2	n/a	property			docs/adr/0005-guards-are-unbypassable.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0007-1	n/a	property			docs/adr/0007-free-play-tier.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: CANNOT-TEST
+ADR-0007-2	n/a	property			docs/adr/0007-free-play-tier.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0008-1	n/a	property			docs/adr/0008-contract-proofs-run-their-suite.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0011-1	n/a	property			docs/adr/0011-per-hand-anchor.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0011-2	n/a	property			docs/adr/0011-per-hand-anchor.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0011-3	n/a	property			docs/adr/0011-per-hand-anchor.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0011-4	n/a	property			docs/adr/0011-per-hand-anchor.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0013-1	n/a	property			docs/adr/0013-teeml-receipt-is-the-trust-root.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0014-1	n/a	property			docs/adr/0014-registry-lock-records-adr-filenames.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0014-2	n/a	property			docs/adr/0014-registry-lock-records-adr-filenames.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0015-1	n/a	superseded			docs/adr/0017-minimal-enforcement.md,docs/adr/0020-findings-ledger-and-accepted-risk.md	verify/CLAIM-MATRIX.tsv	-	closure claim superseded before implementation; D1-1/R-05 are accepted (P-26)
+ADR-0015-2	n/a	superseded			docs/adr/0017-minimal-enforcement.md,docs/adr/0020-findings-ledger-and-accepted-risk.md	verify/CLAIM-MATRIX.tsv	-	closure claim superseded before implementation; D1-1/R-05 are accepted (P-26)
+ADR-0016-1	n/a	property			docs/adr/0016-hand-eval-is-a-library.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0016-2	n/a	property			docs/adr/0016-hand-eval-is-a-library.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0016-3	n/a	property			docs/adr/0016-hand-eval-is-a-library.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0017-1	n/a	property			docs/adr/0017-minimal-enforcement.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0017-2	n/a	property			docs/adr/0017-minimal-enforcement.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0017-3	n/a	property			docs/adr/0017-minimal-enforcement.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0018-1	n/a	property			docs/adr/0018-indexer-is-a-derived-reader.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS-WEAK
+ADR-0019-1	n/a	property			docs/adr/0019-bundles-are-published-and-checked.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+ADR-0019-2	n/a	property			docs/adr/0019-bundles-are-published-and-checked.md	verify/CLAIM-MATRIX.tsv	-	ADR claim, not a finding; claim audit: HOLDS
+D-2	n/a	property				docs/BUILD-SPEC.md#L534	-	design decision, not a finding; claim audit: HOLDS
+D-7	n/a	property				docs/BUILD-SPEC.md#L539	-	design decision, not a finding; claim audit: HOLDS
+D-13	n/a	property				docs/BUILD-SPEC.md#L545	-	design decision, not a finding; claim audit: HOLDS
+D-3	n/a	property				docs/BUILD-SPEC.md#L535	-	design decision, not a finding; claim audit: HOLDS-WEAK
+D-4	n/a	property				docs/BUILD-SPEC.md#L536	-	design decision, not a finding; claim audit: CANNOT-TEST
+D-8	n/a	property				docs/BUILD-SPEC.md#L540	-	design decision, not a finding; claim audit: CANNOT-TEST
+D-11	n/a	property				docs/BUILD-SPEC.md#L543	-	design decision, not a finding; claim audit: HOLDS
+D-12	n/a	property				docs/BUILD-SPEC.md#L544	-	design decision, not a finding; claim audit: HOLDS
+D-14	n/a	property				docs/BUILD-SPEC.md#L546	-	design decision, not a finding; claim audit: HOLDS-WEAK
+D-16	n/a	property				docs/BUILD-SPEC.md#L548	-	design decision, not a finding; claim audit: HOLDS
+D-18	n/a	property				docs/BUILD-SPEC.md#L549	-	design decision, not a finding; claim audit: HOLDS-WEAK
+D-19	n/a	property				docs/BUILD-SPEC.md#L550	-	design decision, not a finding; claim audit: HOLDS
+D-20	n/a	property				docs/BUILD-SPEC.md#L551	-	design decision, not a finding; claim audit: HOLDS-WEAK
+D-21	n/a	property				docs/BUILD-SPEC.md#L552	-	design decision, not a finding; claim audit: HOLDS
+D-22	n/a	property				docs/BUILD-SPEC.md#L553	-	design decision, not a finding; claim audit: HOLDS
+D-17	n/a	property				docs/BUILD-SPEC.md#L554	-	design decision, not a finding; claim audit: HOLDS-WEAK
+D-24	n/a	property				docs/BUILD-SPEC.md#L555	-	design decision, not a finding; claim audit: HOLDS
+D-23	n/a	property				docs/BUILD-SPEC.md#L556	-	design decision, not a finding; claim audit: HOLDS
+IMD-1	High	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_a_slash_that_succeeds_refunds_the_payers_at_every_gas_limit		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	gas-starved slash landed while onFraud out of gas, escrow locked; _forfeit reverts InsufficientGas below a 750k floor
+IMD-2	High	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_decoy_first_message_hides_foreign_cards		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	F2 cards read bound to the system message: content closes into ,\"role\":\"system\"} and the role occurs once
+IMD-3	Medium	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_cancel_still_works_after_escape_and_the_bond_comes_back		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	cancel() after a permissionless escape reverts EscrowClosed; ESCROW_OPEN guard added
+IMD-4	Medium	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_anchored_illegible_reply_with_a_played_call_is_slashed		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	court grammar wider than canon: size accepts only 0..3/F, bare form needs a literal newline
+IMD-5	Low	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_orphan_carry_goes_to_the_deepest_live_winner		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	orphan carry paid to best live hand overall; now to the last paying layer's winner set, split in button order
+IMD-6	Low	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_all_but_one_all_in_and_matched_runs_the_board_out		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	lone seat able to bet was handed a turn to fold a called pot; run-out when one seat matched (also at the deal)
+IMD-7	Low	fixed	f049ca1	tests/contracts/ImdAudit.t.sol::test_a_raise_to_a_full_bet_over_a_short_shove_reopens_the_checker		audit/OPEN-FINDINGS.md; docs/adr/0021-imd-swarm-audit-batch.md	-	reopen measured from the last full bet level; a full-bet raise over a short shove reopens

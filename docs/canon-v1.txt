@@ -1,0 +1,33 @@
+MAD HOLDEM CANONICALISATION MANIFEST — v1
+==========================================
+
+This file is the canonicaliser's identity. canonicalizer_version = keccak256(the exact bytes of
+this file). A community that changes the request bytes must publish a new file and a new version;
+a consumer may not infer a version from a number, it hashes this file.
+
+1. A request is two parts, concatenated with no separator:
+   (a) a fixed-width ASCII header,
+   (b) a canonical JSON document.
+2. The header is exactly 142 bytes:
+   "MH1|" + seat(2 lowercase hex) + "|" + card0(2) + card1(2) + "|" + psr(64) + "|" + rnd(64) + "\n"
+3. psr = keccak256(public_state_json) as 64 lowercase hex characters.
+4. rnd = keccak256(abi.encode(uint256 seed, uint16 hand, uint16 turn)) as 64 lowercase hex.
+5. The JSON is canonical: object keys sorted by byte value ascending, no whitespace outside strings,
+   integers only (no floats, no exponents), UTF-8, minimal escaping (backslash, quote and control
+   characters only), arrays in the order the spec states.
+6. Keys, in the order this manifest's schema lists them (the writer sorts; the reader rejects
+   unknown keys and requires this exact set):
+   canon, hand, hole_cards, model, params, prompt, public_state, rnd, seat, table, turn,
+   turn_nonce, view_root.
+7. params must contain exactly: max_tokens, seed_policy, temperature, top_p.
+8. public_state must contain exactly: ante, bb, board, button, hand, level, seats, street, to_call,
+   pot. seats has exactly six entries in seat order, each with exactly: chips, contrib, folded,
+   seat, state.
+9. hole_cards has exactly two entries, own cards only, each a two-character rank+suit string
+   (A K Q J T 9 8 7 6 5 4 3 2 followed by c d h s).
+10. turn_nonce = keccak256(abi.encode(rnd, uint8 seat)) as 64 lowercase hex.
+11. view_root = keccak256(abi.encode(uint8 seat, uint8 card0, uint8 card1, bytes32 psr)).
+12. reqHash = sha256(the whole request, header included).
+13. A response begins with exactly 9 bytes: "MOVE|" + k(1 hex) + "|" + s(1 hex) + "\n".
+    k = 0 fold, 1 check, 2 call, 3 bet, 4 raise. s = 0 third, 1 two_thirds, 2 pot, 3 all_in,
+    F none. respHash = sha256(the whole response, prefix included).

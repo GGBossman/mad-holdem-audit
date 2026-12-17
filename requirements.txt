@@ -1,0 +1,21 @@
+# Runtime dependencies for the Mad Holdem build (Python 3.11+).
+# canon.py itself needs none of these: keccak comes from pycryptodome when installed and from a
+# pure-Python fallback otherwise, so the CI gate can run with a bare interpreter.  The other three
+# are what the runner, the deck/equity work and the YAML specs need.
+pycryptodome>=3.20
+numpy>=1.26
+PyYAML>=6.0
+treys>=0.1.8
+
+# Dev: the GP-07 restriction suite runs under pytest.
+pytest>=8
+psycopg[binary]>=3.2
+
+# Runtime chain access: runner.py signs moves with a local key and talks JSON-RPC
+# (web3 + eth-account + eth-abi), and the RPC helpers use requests. These were only ever
+# present in a developer's .venv, so a clean `pip install -r requirements.txt` could not
+# even import runner.py — the CI suite job died during collection (18 errors).
+web3>=7.16,<9
+eth-account>=0.14
+eth-abi>=5.2
+requests>=2.32

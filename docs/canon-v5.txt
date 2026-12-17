@@ -1,0 +1,83 @@
+MAD HOLDEM CANONICALISATION MANIFEST — v5
+=========================================
+
+This file is the canonicaliser's identity. canonicalizer_version = keccak256(the exact bytes of
+this file). A community that changes the request bytes must publish a new file and a new version;
+a consumer may not infer a version from a number, it hashes this file.
+
+v5 changes exactly one thing from v4: THE SYSTEM MESSAGE CARRIES A CARDS LINE.
+
+v4 changes exactly one thing from v3: THE REQUEST IS THE WIRE BODY.
+
+v3 changes exactly one thing from v2: THE BINARY HEADER IS GONE. The request is now the bare
+canonical JSON document — the same bytes sent to the inference provider.
+
+Why v5 had to change
+--------------------
+v4 removed the header for a measured reason (the 0G broker drops non-provider keys before the
+enclave hashes), and in doing so it removed the only machine-readable statement of which cards the
+model was shown. What remained was English prose in the user message: "Your hole cards: Five of
+hearts, Seven of clubs." A contract cannot compare prose to a card id, so F2 — the fraud class for
+showing a seat another seat's cards — could not be adjudicated on chain at all. A fraud that
+pp-verify detects must be collectable from the bond, or the bond is decoration.
+
+The cards line
+--------------
+The renderer appends one line to the SYSTEM message:
+
+    CARDS Ah 5c
+
+The marker, a space, then the seat's two hole cards in DEALT order, space-separated, each two
+characters (rank in `23456789TJQKA`, suit in `cdhs`). Sixteen characters, ASCII, no other form.
+
+1. The line is the LAST line of the system message. The system message is otherwise byte-identical
+   to envelope/1's SYSTEM constant.
+2. `messages` is unchanged in shape and key set: exactly two entries, `{"content","role"}` each,
+   system first, user second. The line is inside the system entry's `content`, so it is inside
+   `messages`, so it is inside reqHash and inside the body the provider receives. Nothing is added
+   to the top level of the request: v4's rule that the wire body is exactly
+   model/messages/max_tokens/temperature/top_p/stream still holds, and the broker still forwards
+   every byte of it.
+3. Why the SYSTEM message and not the USER one. Every byte a player authors — the committed
+   strategy — appears in the user message. The system message is composed entirely by the dealer.
+   In canonical JSON `messages[0]` is the system entry, so the FIRST `"content":"` in the request
+   is unconditionally system content, and a player's text can only ever appear after it. This is
+   what lets a contract locate the line with a forward scan over the first content string and
+   trust what it finds. The alternative — refusing strategies that contain the marker — was tried
+   and withdrawn: any rule broad enough to catch a forged line ("two card tags in a row") rejects
+   "call 5c 7c in position", which is how poker authors actually write, and a filter that blocks
+   honest players is worse than the gap it closes.
+4. `CARDS` is a new reserved marker. A strategy containing it is not rejected; it is simply never
+   read, because the court reads only the first content string. The marker's reserved status is
+   documentation, not enforcement, and no rule depends on it.
+5. Dealt order, not sorted. The court compares the line to `holeCards(hand, seat)` positionally,
+   so a swapped pair is a mismatch rather than a matter of canonical form.
+6. A body whose cards line cannot be located or parsed is UNADJUDICABLE: the court reverts and no
+   bond moves. A refusal must never pay an accuser. This is the same polarity as v4's F4 rule.
+
+Nothing else moves. The response envelope, every hash recipe, `public_state`, `hole_cards`,
+`params`, and the retired-header refusal are exactly as v4 states them.
+
+1. A request is exactly one canonical JSON document, UTF-8, no prefix, no leading or trailing
+   whitespace, no trailing newline. These bytes are both what the provider receives and what
+   reqHash covers.
+2. The JSON is canonical: object keys sorted by byte value ascending, no whitespace outside strings,
+   integers only (no floats, no exponents), UTF-8, minimal escaping (backslash, quote and control
+   characters only), arrays in the order the spec states.
+3. Response envelope, response hashing, `psr`, `rnd`, `turn_nonce`, `view_root`, `reqHash` and the
+   refusal of a `MH1|` request are carried from v4 unchanged:
+   - reqHash = sha256(the request bytes, which are the whole JSON document).
+   - A response begins with exactly 9 bytes: "MOVE|" + k(1 hex) + "|" + s(1 hex) + "\n".
+     k = 0 fold, 1 check, 2 call, 3 bet, 4 raise. s = 0 third, 1 two_thirds, 2 pot, 3 all_in,
+     F none. On the 0G lane respHash covers the whole provider response document (minus
+     x_0g_trace), where that line is the opening of choices[0].message.content.
+   - hole_cards has exactly two entries, own cards only, each a two-character rank+suit string.
+     It stays in the bundle as a published fact; the cards line is the same fact inside the
+     attested request. The two must agree, and pp-verify checks that they do.
+
+Retired in v3
+-------------
+The 142-byte header "MH1|seat(2)|card0(2)card1(2)|psr(64)|rnd(64)\n" and every rule about it.
+The constant HEADER_LEN remains in code only so that a v2 request is detected and refused.
+canonicalizer_version is keccak256 of THIS file, so it moved when these lines changed: a v4 body
+does not verify against a v5 table, and a v5 body does not verify against a v4 table.

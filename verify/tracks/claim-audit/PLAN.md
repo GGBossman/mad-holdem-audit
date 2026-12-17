@@ -1,0 +1,11 @@
+# claim-audit PLAN
+- [x] A1 inventory -> evidence/claims-inventory.tsv (153 rows); parent spot-check 5/5
+- [x] B1 25 rows: HOLDS 19, OPEN 6
+- [x] B2 26 rows: HOLDS 23, WEAK 2, OPEN 1
+- [x] B3a 35: HOLDS 29, OPEN 3, WEAK 2, REMOVED 1
+- [x] B3b 20: HOLDS 8, OPEN 11, REMOVED 1
+- [x] B4a 29: HOLDS 18, WEAK 7, OPEN 2, CANNOT-TEST 2
+- [x] B4b 18: HOLDS 11, WEAK 5, CANNOT-TEST 2
+- [x] skips itemised
+- [x] G1 completeness 153/153, 0 problems; 7/7 HOLDS re-runs OK
+- [x] G1 adversarial reviewer: 6 defect categories, 3 corrections applied, 0 false closures

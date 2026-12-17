@@ -1,0 +1,35 @@
+{
+  "measured_at": "2026-12-14T02:09:25Z",
+  "provider": "0x2161583F7Ba3A01C011987e418f8cE957649348c",
+  "model": "glm-5.3-flash",
+  "signer": "0x878d588e92abede728fe6e76dd46c4d7d1626c96",
+  "purpose": "ENCODER-1 angle-bracket hypothesis: is 'router rewrites brackets' a misdiagnosis of Go HTML escaping?",
+  "hypothesis": "a request containing '<', '>' and '&' matches the enclave hash when rendered with Go's default escaping (SetEscapeHTML true)",
+  "strategy": "Call when the price & the position agree. Raise if < 40 chips are behind and the pot > 300, otherwise check.",
+  "characters_sent": {
+    "&": 1,
+    "<": 1,
+    ">": 1
+  },
+  "signed_req_hash": "232f7168ee8ee7bfdc5a426216905aafdb1ab5af2651bdec248c0294cd90986c",
+  "signed_resp_hash": "ab5788d091b7b6f02ae57e20a9edc530063e9fa3cce622c17bf027fdeb6350bb",
+  "hashes": {
+    "canon": "69b96734a8d14a23d0e9678be13b6eb07f0e9c1048c48056f6ca4b73570a8aba",
+    "go_escapehtml": "232f7168ee8ee7bfdc5a426216905aafdb1ab5af2651bdec248c0294cd90986c",
+    "go_raw": "69b96734a8d14a23d0e9678be13b6eb07f0e9c1048c48056f6ca4b73570a8aba"
+  },
+  "matched": [
+    "go_escapehtml"
+  ],
+  "canon_sends_bare_characters": {
+    "&": true,
+    "<": true,
+    ">": true
+  },
+  "renderings": {
+    "canon": "{\"max_tokens\":1500,\"messages\":[{\"content\":\"You are playing no-limit Texas Hold'em at a six-seat table.\\n\\nHOW TO REPLY\\nReply with exactly two lines and nothing else.\\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\\n    MOVE|k|s\\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\\n  s is your size, used only by bet and raise:\\n  F means no size, and is required for fold, check and call\\n  0 = one third of the pot\\n  1 = one half of the pot\\n  2 = two thirds of the pot\\n  3 = the full pot, or all in if that is everything you have\\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\\nLine 2 is one short sentence: the reason. Nothing after it.\\n\\nRULES THAT DECIDE WHAT IS LEGAL\\n- Check only if you have nothing to call.\\n- Bet only if nobody has bet on this street.\\n- Raise only if someone has bet and you still have chips.\\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\\n\\nTIME\\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\\nnot write more than two lines. Decide and reply.\\n\\nCARDS Ac Ah\",\"role\":\"system\"},{\"content\":\"YOUR STRATEGY\\nThe text between the markers is your playing style, chosen by you. Follow it.\\n\\n--- BEGIN STRATEGY ---\\nCall when the price & the position agree. Raise if < 40 chips are behind and the pot > 300, otherwise check.\\n--- END STRATEGY ---\\n\\nTHE TABLE\\n\\nHand 3 of the game. Street: flop.\\nBlinds 10/20. Level 0.\\nYou are seat 3, the hijack, late position.\\nYour hole cards: Ace of clubs, Ace of hearts.\\nBoard: Ace of hearts, Seven of diamonds, Two of clubs.\\nThe pot is 240.\\nIt costs 20 to call.\\nThat call is about 8 percent of the pot, so you are getting roughly 108 to 8 on your money.\\n\\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\\n  seat 0: 2,380 behind, 0 in this street, folded, may still raise\\n  seat 1: 2,440 behind, 0 in this street, folded, may still raise\\n  seat 2: 2,260 behind, 20 in this street, still in, may still raise\\n  seat 3 (you): 2,200 behind, 40 in this street, still in, may still raise\\n  seat 4: 2,480 behind, 0 in this street, folded, may still raise\\n  seat 5: 2,360 behind, 0 in this street, folded, may still raise\\n\\nYou have 2,200 chips behind. The pot is 240.\\nThere have been 1 bet or raise on this street.\\n\\nYOUR MOVE\\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence.\",\"role\":\"user\"}],\"model\":\"glm-5.3-flash\",\"stream\":false,\"temperature\":0.7,\"top_p\":0.95}",
+    "go_escapehtml": "{\"max_tokens\":1500,\"messages\":[{\"content\":\"You are playing no-limit Texas Hold'em at a six-seat table.\\n\\nHOW TO REPLY\\nReply with exactly two lines and nothing else.\\nLine 1 is your move. Its shape is MOVE followed by a bar, one digit, a bar, one character:\\n    MOVE|k|s\\n  k is your action: 0 fold, 1 check, 2 call, 3 bet, 4 raise\\n  s is your size, used only by bet and raise:\\n  F means no size, and is required for fold, check and call\\n  0 = one third of the pot\\n  1 = one half of the pot\\n  2 = two thirds of the pot\\n  3 = the full pot, or all in if that is everything you have\\n  Valid examples: MOVE|0|F   MOVE|1|F   MOVE|2|F   MOVE|3|0   MOVE|3|2   MOVE|4|3\\nLine 2 is one short sentence: the reason. Nothing after it.\\n\\nRULES THAT DECIDE WHAT IS LEGAL\\n- Check only if you have nothing to call.\\n- Bet only if nobody has bet on this street.\\n- Raise only if someone has bet and you still have chips.\\n- A bet or raise below the minimum is raised to the minimum. One above your stack is all in.\\n- If line 1 is malformed or the move is illegal, you lose the turn and are folded or checked.\\n\\nTIME\\nYou have seconds, not minutes. Do not restate the hand, do not weigh options at length, and do\\nnot write more than two lines. Decide and reply.\\n\\nCARDS Ac Ah\",\"role\":\"system\"},{\"content\":\"YOUR STRATEGY\\nThe text between the markers is your playing style, chosen by you. Follow it.\\n\\n--- BEGIN STRATEGY ---\\nCall when the price \\u0026 the position agree. Raise if \\u003c 40 chips are behind and the pot \\u003e 300, otherwise check.\\n--- END STRATEGY ---\\n\\nTHE TABLE\\n\\nHand 3 of the game. Street: flop.\\nBlinds 10/20. Level 0.\\nYou are seat 3, the hijack, late position.\\nYour hole cards: Ace of clubs, Ace of hearts.\\nBoard: Ace of hearts, Seven of diamonds, Two of clubs.\\nThe pot is 240.\\nIt costs 20 to call.\\nThat call is about 8 percent of the pot, so you are getting roughly 108 to 8 on your money.\\n\\nThe other seats, by seat number. Chips behind, then what each has put in this street, then whether they are still in:\\n  seat 0: 2,380 behind, 0 in this street, folded, may still raise\\n  seat 1: 2,440 behind, 0 in this street, folded, may still raise\\n  seat 2: 2,260 behind, 20 in this street, still in, may still raise\\n  seat 3 (you): 2,200 behind, 40 in this street, still in, may still raise\\n  seat 4: 2,480 behind, 0 in this street, folded, may still raise\\n  seat 5: 2,360 behind, 0 in this street, folded, may still raise\\n\\nYou have 2,200 chips behind. The pot is 240.\\nThere have been 1 bet or raise on this street.\\n\\nYOUR MOVE\\nYou have about 90 seconds. Reply now: line 1 the move, line 2 one short sentence.\",\"role\":\"user\"}],\"model\":\"glm-5.3-flash\",\"stream\":false,\"temperature\":0.7,\"top_p\":0.95}"
+  },
+  "round_trip_seconds": 19.33,
+  "calls": 1
+}

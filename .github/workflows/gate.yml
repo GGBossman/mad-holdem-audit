@@ -1,0 +1,113 @@
+# The blocking gate. Fast, no network, must stay green (ADR-0005).
+#
+# Two jobs, on purpose:
+#   gate  — blocking. The registry, drift lock, built-path proofs and the gate's own self-test.
+#           Seconds. If this is red, a golden path broke or a guard was edited.
+#   slow  — non-blocking. The 300-game sim sanity run. Minutes. It is evidence, cited in reports;
+#           it never gates a merge, because a check that takes minutes is the check people skip.
+#
+# Branch protection on main should require `gate` and nothing else. Do not add continue-on-error
+# to `gate`, and do not add `if:` conditions that let it be skipped — ci/gate.py's self-test is
+# what proves the checks fire, and it only means something if it runs on every change.
+name: gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth: 0 is required, not a preference. The findings-register check (GP-12) and
+      # tests/test_register_lint.py resolve the commit each row of audit/FINDINGS.tsv cites, and
+      # a default depth-1 checkout has none of them: every row reads "fixed but commit X does not
+      # exist" and the gate goes red on a tree that is green locally. Measured on 49713548598.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Without forge on PATH every contract-backed golden path fails with
+      # `forge not found` (tests/_forge.py), so the gate job could never pass as committed. The
+      # toolchain step is what makes the gate mean anything on CI.
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: deps
+        run: pip install pyyaml treys numpy
+      - name: build (the gate's contract proofs need the artefacts)
+        run: forge build
+      - name: golden-path gate
+        run: python3 ci/gate.py --report
+      - name: gate self-test (each check must fail on its planted bug)
+        run: python3 tests/test_gate_catches_bugs.py
+      - name: guards are protected (ADR-0005)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 ci/protected.py "$BASE"
+
+  # The gate proves 11 golden paths; it does not run the 500+ other tests. That gap let a green gate
+  # sit beside a red suite. This job is the suite itself. Indexer tests that need Postgres skip
+  # without MADHOLDEM_TEST_DSN, and the chain tests start their own anvil, so no service is needed.
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # The documented full suite needs the indexer's Postgres: without a DSN, 24 indexer tests skip
+    # silently and AUDIT-SCOPE tells the reader to treat any skip count above 4 as a red run. A job
+    # with no database was therefore green while proving less than the reproduction steps claim.
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: madholdem
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      # Same reason as the gate job: the register lint resolves cited commits. Depth 1 makes
+      # five of its tests fail with "commit does not exist" on a green tree.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: deps
+        run: pip install -r requirements.txt
+      - name: build
+        run: forge build
+      - name: pytest
+        env:
+          MADHOLDEM_TEST_DSN: postgresql://postgres:postgres@127.0.0.1:5432/madholdem
+        run: python -m pytest tests -q -p no:randomly -rs
+
+
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install treys numpy
+      - name: 300-game sim sanity (evidence, non-blocking)
+        working-directory: sim
+        run: python3 test_sim.py

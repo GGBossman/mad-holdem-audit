@@ -1,0 +1,22 @@
+pp-verify 1.0 — independent third-party verification (ADR-0002)
+source  https://evmrpc-testnet.0g.ai table 0x73aAfAD03Ddc22eb904b9f472F75c2Fe1941e109
+table   0x73aafad03ddc22eb904b9f472f75c2fe1941e109  chain 16602  seed 0x1d966d2c7004f93c20c09143fb0655caa3afc122f9d5dcd83fa2f016022cf87b
+hands   45   receipts 399   seats 6
+tier    1   settledAt 1797274311
+
+PASS    SEED       sealed seed 0x1d966d2c7004f93c20c09143fb0655caa3afc122f9d5dcd83fa2f016022cf87b; provenance not recomputed (no blockhash/salt in the record)
+PASS    DECK       45 deck(s) recomputed from (seed, hand); boards and every view's board prefix agree
+PASS    HEADER     399 wire body/bodies are canonical ['max_tokens', 'messages', 'model', 'stream', 'temperature', 'top_p'] with a published public_state beside them
+PASS    VIEW_ROOT  399 published view(s): 16204 field comparison(s) between the attested state block and public_state (actor, ante, bb, board, button, hand, level, pot, raise_count, street, street_contrib, to_call, each seat's all_in/can_raise/chips/folded/street_contrib); no receipt carries view_root/turn_nonce, so no root anchor was compared. Not carried by the format: per-seat contrib, current_bet, last_raise.
+PASS    REQ_HASH   399 sha256(request) == the recorded reqHash
+PASS    RESP_HASH  399 sha256(response) == the recorded respHash
+FAIL    MOVE       1 finding(s)
+        · hand 7 turn 1 seat 0: response says raise/two_thirds but the table recorded fold/none (F4)
+PASS    SILO       399 views carry only the seat's own cards and the prompt that seat committed to
+PASS    CHAIN      45 per-hand root(s) reproduced from the published bundle and compared to the table's anchor
+PASS    SIGNER     399 turn(s) recover the table's TEE_SIGNER 0x878d588e92abede728fe6e76dd46c4d7d1626c96 over 0G's '<reqHash>:<respHash>' receipt, and their signature is the one the table anchored
+PASS    MODEL      399 body/bodies carry a model string and params that hash back to the table's anchored MODEL_ID and PARAMS_HASH
+PASS    STATE      399 published view(s) recomputed from the recorded moves; pot, to_call, blinds, levels, raise count, street and all six seats' chips/contrib/folded/can_raise agree
+
+pp-verify: 12 checks, 1 failed
+VERDICT: FRAUD (MOVE)

@@ -1,0 +1,54 @@
+{
+  "chain_id": 16602,
+  "network": "0g-galileo",
+  "rpc": "https://evmrpc-testnet.0g.ai",
+  "block": 70919997,
+  "deployed_at": "2026-12-14T19:01:18Z",
+  "deployer": "0x8E5F405297592Ed05F7240Ca9c91dF04F32647fe",
+  "contracts": {
+    "Token": {
+      "address": "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c",
+      "args": {}
+    },
+    "PromptVault": {
+      "address": "0xc12AF7818dA00379904615e6781685fcC89Baa21",
+      "args": {
+        "token": "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c",
+        "treasury": "0x8E5F405297592Ed05F7240Ca9c91dF04F32647fe",
+        "referee": "0x14a9999C9d10c861c48BD160d52cA175c1E007Fe",
+        "fee_bps": 500,
+        "escape_delay": 86400,
+        "fraud_window": 604800
+      }
+    },
+    "PromptTable": {
+      "address": "0x73aAfAD03Ddc22eb904b9f472F75c2Fe1941e109",
+      "args": {
+        "token": "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c",
+        "vault": "0xc12AF7818dA00379904615e6781685fcC89Baa21",
+        "operator": "0x8E5F405297592Ed05F7240Ca9c91dF04F32647fe",
+        "referee": "0x14a9999C9d10c861c48BD160d52cA175c1E007Fe",
+        "tee_signer": "0x878d588e92abedE728fE6E76dd46C4d7d1626c96",
+        "entry_fee": 1000000000000000000,
+        "required_bond_wei": 6000000000000000000,
+        "turn_seconds": 90,
+        "registration_seconds": 3600,
+        "model_id": "0xa0335be44a5c1c2307a0347bc4b9b4b2c8913530f4fdf22b23d2e9a923f723e2",
+        "params_hash": "0xd9293537c0e363462eb0446f85b98068dd96e5d75443b70e2dfda990dcee01e4",
+        "canon_version": "0xa5ba325a6b357c988e655df6a911ae1bb0b593a6417ff9b8e8f68b8a0918ab2d",
+        "seed_salt": "0xd9c161988ee2c3ea2dfe0871d7987bddc9eea49a7abf8430e1ea54e6ddfe7e59"
+      }
+    },
+    "ReceiptVerifier": {
+      "address": "0x14a9999C9d10c861c48BD160d52cA175c1E007Fe",
+      "args": {
+        "table": "0x73aAfAD03Ddc22eb904b9f472F75c2Fe1941e109",
+        "treasury": "0x8E5F405297592Ed05F7240Ca9c91dF04F32647fe",
+        "tee_signer": "0x878d588e92abedE728fE6E76dd46C4d7d1626c96",
+        "required_bond_wei": 6000000000000000000,
+        "dispute_window": 604800
+      }
+    }
+  },
+  "args_source": "written from each contract's own getters on 2026-12-15; `deploy.py --check` re-verifies"
+}

@@ -1,0 +1,142 @@
+MAD HOLDEM CANONICALISATION MANIFEST — v6
+=========================================
+
+This file is the canonicaliser's identity. canonicalizer_version = keccak256(the exact bytes of
+this file). A community that changes the request bytes must publish a new file and a new version;
+a consumer may not infer a version from a number, it hashes this file.
+
+v6 changes three things from v5, and nothing else. All three are owner decisions:
+
+  1. ENCODER-1. The escaping rule for every string canon writes is now Go's encoding/json with
+     SetEscapeHTML(true) — the rule under which the enclave hashes the REQUEST. v5 said "minimal
+     escaping" and wrote the ampersand and the angle brackets raw, so a strategy containing them
+     produced a reqHash the TEE never signed (measured: tests/fixtures/encoder_probe.json and
+     tests/fixtures/encoder1_angle_measurement.json; signed 232f7168… equal to the Go escapehtml
+     rendering, not to canon's 69b96734…).
+  2. The canonical facilitator text is envelope/3's system message. v5 rule 1 pinned the system
+     message to envelope/1's text. envelope/3 is the default renderer on main since merge c7dfd80
+     (prompt_template.ENVELOPE_VERSION == "envelope/3"); its A/B measured empty answers 9.8% to 0%
+     and median reasoning 477 to 169 tokens (docs/ENVELOPE-V3-AB.md), so the text the model is
+     actually given and the text the canon names are now the same text.
+  3. AUD-5 F9. v5 said the CARDS line was "Sixteen characters". It is ELEVEN. The count is fixed
+     here; docs/canon-v5.txt keeps its wrong sentence byte-for-byte because its bytes are a
+     deployed canonicalizer_version and may not be edited.
+
+docs/canon-v5.txt remains in the tree, unmodified, as the historical record of the ruleset that
+was deployed before this one. A v5 request does not verify against a v6 table, and a v6 request
+does not verify against a v5 table: the tables anchor different canonicalizer_version values.
+
+1. The request
+--------------
+A request is exactly one canonical JSON document, UTF-8, no prefix, no leading or trailing
+whitespace, no trailing newline. These bytes are both what the provider receives and what reqHash
+covers: reqHash = sha256(the request bytes, which are the whole JSON document).
+
+The JSON is canonical: object keys sorted by UTF-8 byte value ascending, no whitespace outside
+strings, integers only (no floats, no exponents), UTF-8, arrays in the order the spec states. The
+top level is exactly model, messages, max_tokens, temperature, top_p and stream. Nothing is added
+to it in v6.
+
+2. The escaping rule (ENCODER-1)
+--------------------------------
+This is the rule for the contents of every JSON string canon writes — request strings, object
+keys, and any string inside the document. It is Go's encoding/json with SetEscapeHTML(true), and
+it was confirmed byte-for-byte against Go 1.22.2 running tools/goencoder before it was written
+here:
+
+    Inside every JSON string canon writes, emit backslash-quote for the quote, double backslash
+    for backslash, the two-character escapes for backspace U+0008 (backslash b), form feed U+000C
+    (backslash f), newline (backslash n), carriage return (backslash r), tab (backslash t); every
+    other code point below U+0020 as backslash u00xx with LOWERCASE hex; the ampersand, less-than
+    and greater-than signs as backslash u0026, backslash u003c, backslash u003e; U+2028 and U+2029
+    as backslash u2028 and backslash u2029; everything else raw UTF-8.
+
+"Everything else raw UTF-8" includes U+007F (DEL), which Go writes raw: it is not below U+0020.
+Non-ASCII is never transliterated and never emitted as a surrogate pair; the emoji, the accented
+Latin and the CJK characters travel as their raw UTF-8 bytes. Lone surrogates are rejected: they
+are not encodable as UTF-8.
+
+The corpus test (tests/test_canon_v6_go_parity.py) holds canon.canonical_json to this program's
+escapehtml output over every code point 0x00–0x1F, 0x7F, the three HTML characters, U+2028,
+U+2029, the quote, the backslash, accented Latin, CJK, an emoji, and nested objects with keys that
+sort out of insertion order. If Go is not installed that test skips; the recorded corpus in
+tests/fixtures/canon_v6_escape_corpus.json is then the pin, so a drifted encoder still fails.
+
+The response is NOT covered by this rule and v6 does not change it. runner.py hashes the response
+document with Python's json.dumps(ensure_ascii=False), which writes the three HTML characters raw
+and U+2028/U+2029 raw; that rendering matched the enclave's respHash on 99 of 99 live calls. The
+asymmetry is measured, not assumed: the enclave escapes the REQUEST and leaves the RESPONSE raw.
+
+3. The system message and the CARDS line
+----------------------------------------
+`messages` is unchanged in shape: exactly two entries, each `{"content","role"}`, system first and
+user second. The system entry's content is envelope/3's SYSTEM text (prompt_template.SYSTEM_V3,
+which is the default SYSTEM on this tree) plus one final line appended after it. That line is the
+CARDS line:
+
+    CARDS Ah 5c
+
+The marker `CARDS`, one space, the seat's two hole cards in DEALT order, space-separated, each two
+characters (rank in `23456789TJQKA`, suit in `cdhs`). ELEVEN characters, ASCII, no other form:
+five for the marker, one for the space, two for the first card, one for the space, two for the
+second card. v5 said "sixteen"; that was wrong (AUD-5 F9), and eleven is the whole correction.
+
+1. The line is the LAST line of the system message, and it appears exactly once. The text before
+   it is envelope/3's SYSTEM constant byte-for-byte; v6 appends nothing else.
+2. Everything a player authors appears in the user message; the system message is composed by the
+   dealer. In canonical JSON `messages[0]` is the system entry, so the FIRST `"content":"` in the
+   request is unconditionally system content, and a player's text can only appear after it. A
+   forward scan over the first content string therefore finds the dealer's line and nothing else.
+3. `CARDS` remains a reserved marker in documentation only. A strategy containing it is not
+   rejected and is never read by the court, which reads only the first content string.
+4. Dealt order, not sorted: the court compares positionally to `holeCards(hand, seat)`, so a
+   swapped pair is a mismatch, not a matter of canonical form.
+5. `hole_cards` in the bundle has exactly two entries, own cards only, each a two-character
+   rank+suit string. It is the same fact as the cards line, published outside the request; the two
+   must agree, and pp-verify checks that they do.
+6. A body whose cards line cannot be located or parsed is UNADJUDICABLE: the court reverts and no
+   bond moves. A refusal must never pay an accuser.
+
+4. The response envelope (unchanged from v4 and v5)
+--------------------------------------------------
+A response begins with exactly 9 bytes: "MOVE|" + k(1 hex) + "|" + s(1 hex) + "\n".
+k = 0 fold, 1 check, 2 call, 3 bet, 4 raise. s = 0 third, 1 two_thirds, 2 pot, 3 all_in, F none.
+On the 0G lane respHash covers the whole provider response document (minus x_0g_trace), where the
+MOVE line is the opening of choices[0].message.content. respHash is sha256 over those bytes as
+runner.py serialises them with json.dumps(ensure_ascii=False) — the raw rule, not the request rule
+of section 2. v6 changes no byte of this.
+
+5. Carried from v4 and v5, unchanged
+------------------------------------
+- psr = keccak256(canonical_json(public_state)); rnd = keccak256(abi.encode(uint256 seed,
+  uint16 hand, uint16 turn)); turn_nonce = keccak256(abi.encode(bytes32 rnd, uint8 seat));
+  view_root = keccak256(abi.encode(uint8 seat, uint8 c0, uint8 c1, bytes32 psr)).
+- The request is the wire body; the game facts (prompt, public_state, seat, cards, rnd, view_root)
+  are published in the bundle, never added to the request. The broker drops non-provider keys
+  before the enclave hashes, measured 2026-12-13.
+- A request beginning "MH1|" (the retired v2 header) is refused, not misread.
+- Numbers: integers only except params.temperature and params.top_p, written without exponent,
+  shortest round-tripping decimal, an integral float still carrying ".0" so the JSON type stays a
+  number-with-fraction. v6 does not touch this rule.
+- Object key order: sorted by UTF-8 bytes. v6 does not touch this rule.
+
+6. What moved from v5, and why
+------------------------------
+- The escaping rule moved (section 2). Measurement: tools/probe_escapes.py sent a strategy
+  containing '&', '<' and '>' through the production path to provider 0x2161…348c on 2026-12-14.
+  The enclave-signed request hash equalled Go's escapehtml rendering (232f7168…) and did not equal
+  canon's raw rendering (69b96734…); the response hash equalled the raw rendering on every call
+  (99 of 99). tests/fixtures/encoder_probe.json and encoder1_angle_measurement.json record both
+  directions. The fix is to adopt the request rule as canon's rule, not to keep refusing
+  characters: a canon that refuses its own alphabet is not a canon.
+- The pinned system text moved from envelope/1 to envelope/3 (section 3). Measurement: the A/B in
+  docs/ENVELOPE-V3-AB.md, empty answers 9.8% to 0%, median reasoning tokens 477 to 169 on the same
+  states. envelope/3 has been the default renderer since c7dfd80, so v5's pin described a prompt
+  no lane was sending.
+- The CARDS count moved from sixteen to eleven (section 3), fixing AUD-5 F9. The line itself did
+  not move: `CARDS Ah 5c` was always eleven characters; only the manifest's sentence was wrong.
+
+Retired in v3
+-------------
+The 142-byte header "MH1|seat(2)|card0(2)card1(2)|psr(64)|rnd(64)\n" and every rule about it.
+The constant HEADER_LEN remains in code only so that a v2 request is detected and refused.

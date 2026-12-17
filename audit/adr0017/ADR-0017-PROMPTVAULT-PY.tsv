@@ -1,0 +1,75 @@
+file	line	function	purpose	decision	reason
+contracts/PromptVault.sol	21-28	TOKEN..FRAUD_WINDOW	escrow parameters	KEEP	every value is read by a kept path; MIN_ESCAPE_DELAY is a deploy floor
+contracts/PromptVault.sol	30-40	Escrow scalars	escrow state machine	KEEP	table/entryFee/seats/total/flags/settledAt are the money and lifecycle state
+contracts/PromptVault.sol	41-42	Escrow.payoutTo/payoutBps	multi-payee split	DELETE	[P3] dead ladder: PromptTable.settle always passes [OPERATOR],[10000] (PromptTable.sol:617-621); bps-sum, zero-address loop and dust branch serve no job (ADR-0009). Collapse to one payee.
+contracts/PromptVault.sol	45-47	_escrow/_openedAt/_payers	storage	KEEP	escrow record, exit clock and refund list
+contracts/PromptVault.sol	48	_credit	per-table credit view	DELETE	[P3] written on every credit/refund, read only by creditOf; _balance is the money; tests are the only reader
+contracts/PromptVault.sol	49	_balance	withdrawable total	KEEP	withdraw() reads it
+contracts/PromptVault.sol	55	_authorized	per-table payer consent	KEEP	PV-1 custody guard: without it any contract can open an escrow and pull an allowance made to the vault. Note it fails ADR-0017 test (a)/(b) literally because it protects payers, not the operator.
+contracts/PromptVault.sol	57-64	events	state transitions	KEEP	each is the observable record of a kept path; Confiscated is missing on the pre-settlement path (see 252-255)
+contracts/PromptVault.sol	66-86	errors	revert reasons	KEEP	all are raised by a kept branch
+contracts/PromptVault.sol	88-108	constructor	deploy sanity	GUARD	[P3] zero/fee/window checks are deploy-time. Add referee.code.length check; MIN_ESCAPE_DELAY has no upper bound, so a huge delay locks a full-but-never-sealed table's payers (add MAX_ESCAPE_DELAY or a deploy guard).
+contracts/PromptVault.sol	111-123	open	escrow creation	KEEP	msg.sender==table makes the key self-owned; seats cap is the table shape
+contracts/PromptVault.sol	135-144	authorizeTable	payer consent	KEEP	one seat, one fee, consumed by deposit; PV-1
+contracts/PromptVault.sol	149-168	deposit	collect fee	KEEP	consent + seat cap + pull; credits e.total before transfer but reverts atomically. Fee-on-transfer is AUD1-04 (accepted) and has no deploy guard in-repo.
+contracts/PromptVault.sol	175-178	settle (header)	record payout	KEEP	records gross/fee and sets settledAt; credits nothing
+contracts/PromptVault.sol	179-196	settle payee arrays + bps sum	removed ladder	DELETE	[P3] PromptTable always sends one payee at 10000 bps; delete the sum loop/arrays and change the seam to settle(address payee)
+contracts/PromptVault.sol	198-201	settle fee	fee event	KEEP	fee = gross*FEE_BPS/10000, emitted for the indexer
+contracts/PromptVault.sol	208-218	release gate	escrow + court finality	KEEP	two independent clocks: the vault's FRAUD_WINDOW and the referee's canFinalize. canFinalize is not a substitute when FRAUD_WINDOW > DISPUTE_WINDOW; withdrawBond reads both (DELTA-2 F-1).
+contracts/PromptVault.sol	219-233	release credit loop + dust	payout	DELETE	[P3] with one payee credited==net and dust==0; replace with two credits (payee, fee) once 41-42/179-196 go
+contracts/PromptVault.sol	246-251	confiscate guard	court -> escrow	KEEP	only the table (onFraud) and one-shot
+contracts/PromptVault.sol	252-255	confiscate before settlement	court -> escrow	FIX	[P2] _refundEscrow sets escaped and emits Escaped, so state() returns 4 and a proven fraud is indistinguishable from an operator escape (probe). Set confiscated and emit Confiscated.
+contracts/PromptVault.sol	257-269	confiscate after settlement	court -> escrow	KEEP	refunds every payer's entryFee once and zeroes total
+contracts/PromptVault.sol	275-281	refund	never-filled exit	KEEP	immediate full refund on cancel (ADR-0004 rule 3)
+contracts/PromptVault.sol	284-291	escape	vanished-operator exit	KEEP	clock at open is correct: cancel refuses at seatCount==6, so a full-never-sealed table has no other door; do not re-arm at seal without an open-based fallback. Reachability bug is PromptTable 289/376.
+contracts/PromptVault.sol	293-308	_refundEscrow	shared refund	KEEP	one refund implementation; [P2] parameterise the terminal flag/event (see 252-255)
+contracts/PromptVault.sol	312-320	withdraw	pull payment	KEEP	CEI: balance zeroed before transfer; no callback
+contracts/PromptVault.sol	322-324	creditOf	per-table credit read	DELETE	[P3] no production reader; tests only; delete with _credit
+contracts/PromptVault.sol	329-332	settlementOf	settlement read	DELETE	[P3] no caller in repo; ISettlementSource survived only for the ladder ADR-0009 deleted
+contracts/PromptVault.sol	338-346	state	lifecycle read	KEEP	PromptTable.settle/settleAbandoned read it (B.10/R-11)
+contracts/PromptVault.sol	350-352	authorizationOf	consent read	KEEP	payer-facing view for the PV-1 flow
+contracts/PromptVault.sol	354-356	escrowOf	full escrow read	KEEP	e2e/indexer read; its tuple shape changes when 41-42 go, so e2e must stop indexing positionally
+contracts/PromptTable.sol	289	constructor registration check	deploy sanity	FIX	[P1] only rejects 0. ADR-0017 AUD1-01 requires REG_SECONDS <= 10h here. Probe: a 10-day window is accepted, so AUD1-01 is NOT implemented.
+contracts/PromptTable.sol	376-405	seal	start play	FIX	[P1] no registration deadline. Probe: 1h window, seal at +1 day succeeds, so a correct REG_SECONDS cap is still bypassed and escape is armed at hand 1. Add block.timestamp <= OPENED_AT + REG_SECONDS.
+contracts/PromptTable.sol	409-416	cancel	never-filled exit	FIX	[P2] ADR-0017 AUD2-01 says fix; cancel sets Cancelled but never settledAtTimestamp, so withdrawBond reverts TableNotSettled for ever. Write it here (one _finish used by settle/settleAbandoned/cancel).
+contracts/PromptTable.sol	646-660	settleAbandoned	vanished-operator exit	FIX	[P2] requires Sealed/Playing. A six-seat Open table that never seals has no cancel (seatCount==SEATS), no settleAbandoned, and escape() sets no settledAt, so its bond has no exit unless the operator returns and seals. Allow Open (or set operatorSeenAt=OPENED_AT and accept Open) so the bond exit exists.
+services/indexer/decode.py	92-96	_fixed_array	uint8[5] decode	FIX	[P1] assumes one packed word. Real event data is five ABI words (Foundry probe: HandEnded data = 416 bytes). Must read count words and take the last byte of each.
+services/indexer/decode.py	141-143	StreetAdvanced decode	board + pot	FIX	[P1] downstream of 92-96: pot is at data word 6, not 2; board spans words 1-5. Current code reports pot=board[1] and a zero-padded board.
+services/indexer/decode.py	144-147	HandEnded decode	board/mask/chips/root	FIX	[P1] downstream of 92-96: mask is word 5, chips 6-11, root 12. Current code reads mask=board[1], chips=board[2..]+mask, root=chip[2], so anchored is almost always true and the root is garbage.
+services/indexer/decode.py	19-35	EVENT_SIGNATURES	event ABI map	KEEP	verified byte-identical to all 15 PromptTable events at HEAD; no removed event is consumed
+services/indexer/decode.py	171-176	SUIT/RANK/KIND_NAMES	card + move vocabulary	KEEP	matches the contract's rank*4+suit packing and KIND_* values
+services/indexer/store.py	19-25	TERMINAL	terminal event map	DELETE	[P3] no reader anywhere; DealCancelled->escaped_at mislabels a cancel as an escape and no Escaped/Confiscated/Released event is indexed
+services/indexer/store.py	34-41	upsert_table	table row	FIX	[P2] records only `verifier`; the vault address introduced by the C.13 split is absent, so no row can be joined to its escrow. Add a vault column/parameter.
+services/indexer/store.py	43-57	add_seat	seat row	FIX	[P3] prompt_max = GREATEST(COALESCE(prompt_max,0),0) is always 0; the decoded prompt_len is discarded
+services/indexer/store.py	99-116	hand_ended	hand row	FIX	[P2] pot is hardcoded NULL (StreetAdvanced carries it) and `anchored` is derived from the broken receipt_chain decode; fill both after the decode fix
+services/indexer/store.py	130-133	table_settled	settlement row	FIX	[P3] `chips` argument is ignored and no code writes `scores`, so standings() reads an always-empty table (known v0 gap, but the signature promises otherwise)
+services/indexer/schema.sql	14	tables.verifier	contract identity	FIX	[P2] one verifier column for a three-contract trio; no vault address, no referee/vault distinction
+services/indexer/schema.sql	31	tables.escaped_at	exit timestamp	FIX	[P2] would only ever be written by DealCancelled (and that writer is dead); actual escape/confiscation events are not consumed. Rename cancelled_at or index PromptVault events.
+services/indexer/schema.sql	32,37	bundle_root, pinned_hands	bundle columns	DELETE	[P3] never written by any code path; per-hand bundle_ref replaced the root
+services/indexer/schema.sql	85	turns.latency_ms	latency column	DELETE	[P3] never written; the runner logs latency to stdout, not to the indexer
+services/indexer/schema.sql	136-151	scores	standings table	FIX	[P3] no writer in services/indexer; api.standings reads it. Either implement the scorer or drop the endpoint until it exists.
+services/indexer/api.py	26-28	PUBLIC_EVENTS	served-event list	DELETE	[P3] constant is never read; if revived it omits FraudConfirmed, so a proven fraud is invisible to spectators
+services/indexer/api.py	62	state.escaped_at	exit field	FIX	[P3] inherits the cancel-as-escape mislabel from schema/store
+services/indexer/api.py	117-120	_has_table	schema probe	DELETE	[P3] never called
+tests/test_indexer_decode.py	78-92	test_hand_ended_packs_board_and_six_stacks	decoder pin	FIX	[P1] the test hand-builds the same wrong 288-byte layout the decoder expects; it certifies the bug. Build data with eth_abi or capture one real log (HandEnded is 416 bytes).
+tests/test_indexer_store.py	52	upsert_table(..., turn_seconds=30)	store fixture	FIX	[P3] stale constant: TURN_SECONDS_MAX has been 90 since 255ba66; the fixture still models the 30s clock
+e2e/run_e2e.py	343-344	turn_seconds/reg_seconds	deploy parameters	FIX	[P1] reg_seconds=3600 and seal immediately, so no run exercises AUD1-01; add a deploy that expects a >cap window to revert and a seal that expects a warp past the window to revert
+e2e/run_e2e.py	393-400	deploy guard	trio wiring	FIX	[P2] asserts verifier->table and vault->referee but not table->VAULT/table->REFEREE. ADR-0017 also assigns token (AUD1-04) and shared-vault (DELTA-2 F-4) guards to the deploy script; neither is asserted.
+e2e/run_e2e.py	402	bond comment	deploy note	FIX	[P3] says seal refuses below ENTRY_FEE*SEATS; seal checks REQUIRED_BOND_WEI and the constructor checks MIN_BOND_WEI (PromptTable.sol:299,382)
+e2e/run_e2e.py	496-504	escrow_now[5] / release probe	payout check	FIX	[P2] positional Escrow indices; deleting payoutTo/payoutBps (PromptVault 41-42) silently shifts them. Use named fields or explicit getters.
+e2e/run_e2e.py	542,625	canon-v4 comments	response/fact notes	FIX	[P3] canon is v5 (docs/canon-v5.txt, keccak 0xb1c6...); v5 inherits the v4 wire split, so say 'since canon-v4' or 'canon-v5'
+e2e/run_e2e.py	642-643	pp-verify assertion	fraud-class check	FIX	[P3] hardcodes F4/MOVE even for --fraud-class view; assert F2/SILO when class 2 or the check does not test what was planted
+e2e/run_e2e.py	307-318	fraud_window/escape delay	deploy constants	GUARD	[P3] 7d and 24h hardcoded; they mirror DISPUTE_WINDOW's floor and MIN_ESCAPE_DELAY. Read the constants or assert equality so a contract change fails loudly.
+runner.py	544	self.model_hash	unused	DELETE	[P3] assigned, never read
+runner.py	556,967,969	max_hands/45	hand horizon	FIX	[P3] hardcodes HANDS=45 instead of HANDS(); a changed horizon silently stops early or settles at the wrong count
+runner.py	611	level formula	public_state.level	FIX	[P3] duplicates PromptTable._levelOf's bands; if they change, the prompt lies while the chain is right
+runner.py	792-804,892-898,902-926	fraud_done/fraud_turn	fraud planting	FIX	[P2] fraud_done/fraud_turn are set before act lands. If the actor advanced or act reverts, the bundle has no such turn and e2e's next(...) raises StopIteration. Set them only after a successful act.
+runner.py	940	canon-v4 comment	bundle note	FIX	[P3] stale label; canon is v5
+runner.py	957-961	state literals 0/3/4	loop state	FIX	[P3] hardcoded enum numbers; a reordered State enum misclassifies silently
+tools/gen_verify_fixture.py	557-563	header_bytes	canon-v3 no-op	DELETE	[P3] returns b'' and has zero callers; the docstring says it is kept so call sites read honestly, but there are none
+tools/gen_verify_fixture.py	566-582	build_request	fixture request	DELETE	[P3] psr and rnd are computed and unused; step is unused; hand only feeds the dead rnd. This is canon-v3 header residue; drop the args/vars.
+tools/gen_verify_fixture.py	573	turn_seconds=90	fixture clock	GUARD	[P3] hardcoded; read TURN_SECONDS_MAX or the deployed table's TURN_SECONDS so the fixture cannot drift from the runner
+tools/gen_verify_fixture.py	622-624	_manifest_bytes	canon pin	KEEP	reads docs/canon-v5.txt; --check passes and the fixture canon_version is 0xb1c6...
+tools/gen_verify_fixture.py	954,966	canon-v4 comments	fraud notes	FIX	[P3] builds canon-v5; relabel
+tools/gen_verify_fixture.py	679	build_request(..., turn, turn)	call site	DELETE	[P3] the second turn is the dead step argument
+# SUMMARY	-	-	-	-	P1: decoder treats uint8[5] as packed (two events corrupt; test pins the bug); AUD1-01 cap absent and seal unbounded (both probe-passed); P2: AUD2-01 bond lock still open, a full-never-sealed table also strands its bond, pre-settle confiscate reports Escaped, vault address unindexed; P3: dead ladder residue, test-only views, stale canon-v4 labels. All contract calls in the four Python targets resolve against HEAD; zero deleted-function calls. Probes used: 10-day REG accepted; seal at +1d accepted; pre-settle confiscate state=4; HandEnded data=416B. forge Vault/HeldPayout/BondWindow pass; fixture --check current.

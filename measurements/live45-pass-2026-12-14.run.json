@@ -1,0 +1,38 @@
+{
+ "run_id": "20261214T1637Z-a2e03c6-mock-3h",
+ "argv": [
+  "--chain",
+  "0g-galileo",
+  "--money",
+  "native",
+  "--entry-fee-usd",
+  "10",
+  "--priority-fee-gwei",
+  "100",
+  "--hands",
+  "3",
+  "--fraud-hand",
+  "2",
+  "--port",
+  "8613"
+ ],
+ "commit": "a2e03c6",
+ "start": "2026-12-14T16:37:32Z",
+ "end": "2026-12-14T16:37:48Z",
+ "seconds": 15.6,
+ "exit_status": "ok",
+ "pp_verify_verdict": "VERDICT: FRAUD (MOVE)",
+ "canon_version": "0xa5ba325a6b357c988e655df6a911ae1bb0b593a6417ff9b8e8f68b8a0918ab2d",
+ "params": {
+  "max_tokens": 96,
+  "seed_policy": "fixed",
+  "temperature": 0.7,
+  "top_p": 0.95
+ },
+ "params_hash": "0xd7d2cbaa27a6e9f6a9007540037b3cabfdb8ba83cb061938d79c18517209e592",
+ "table": "0x688F01FF7f8e48ED6A209fC965c77e2980af7c21",
+ "verifier": "0x93dc9AdeABcD0B36ce7F46B0e852E77B3Fd35bFE",
+ "vault": "0xF6987b595D4196A40db287ef77eEf181BB045272",
+ "token": "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c",
+ "rpc": "http://127.0.0.1:8613"
+}

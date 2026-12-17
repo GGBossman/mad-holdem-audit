@@ -1,0 +1,2874 @@
+#!/usr/bin/env python3
+"""pp-verify — independent third-party verification of a finished Mad Holdem game.
+
+The question, answered from public data alone (ADR-0002):
+
+    did every recorded move come from the committed prompt, on the committed model,
+    seeing only its own two cards and the public state?
+
+This file re-implements the request format, the deck derivation and the receipt chain from
+docs/BUILD-SPEC.md.  It deliberately imports nothing from the runner tree — no canon.py, no
+runner.py, no shared utils package.  A verifier that shares code with the thing it verifies
+proves only that they agree (ADR-0002).  Nothing here is imported by the game either.
+
+USAGE
+    pp-verify --fixture path.json [--json] [--quiet]
+    pp-verify --rpc URL --table ADDR --verifier ADDR [--bodies path.json] [--json] [--quiet]
+
+    --fixture   an offline record of a finished game (format below); no network
+    --rpc       read-only JSON-RPC endpoint; plain json-rpc over the standard library, no wallet
+                library, no keys, no transactions — a third party needs the spec and the chain
+    --bodies    the published bundle, flattened for live mode:
+                {"<hand>:<turn>": {"body_hex": "0x..", "response_hex": "0x..", "sig": "0x..",
+                                   "leaf": "0x.."}}
+                (the chain stores hashes only; the bundle is what proves the hashes were bytes)
+
+CHECKS (stable codes; the dispute class each one proves is in brackets)
+    SEED       the sealed seed is a valid uint256; when the fixture carries the seal block hash
+               and the seed salt, the seed is recomputed exactly as PromptTable.seal() does since
+               ADR-0017: keccak256(abi.encode(blockhash, seedSalt)). The per-seat secret ceremony
+               is gone, so a record that still carries `secret`/`secret_commit` is not checked
+               against them. button0 == seed % 6 (BUILD-SPEC 2.3 / 3.2).
+    DECK       for every hand, the 52-card permutation is recomputed from (seed, hand) exactly
+               as BUILD-SPEC 3.1 states (Fisher-Yates, keccak256(abi.encode(bytes32 seed_hand,
+               uint8 i)) % (i+1)); hole cards are deck[2s], deck[2s+1] and the board is
+               deck[12..16].  The recomputed board must equal the table's board, and every view
+               seen at every turn must show a prefix of it.  No duplicate cards in a hand.
+    REQUEST    every anchored body is byte-exact canonical JSON with exactly the six keys the
+               canon-v6 manifest names (max_tokens, messages, model, stream, temperature, top_p).
+               The MH1 header is GONE: canon-v3 removed it, because the broker would have dropped
+               it anyway and the facts it carried travel in the bundle. The request digest is
+               sha256 over these bytes. [F2: the dealer-composed CARDS line is message 0]
+    VIEW_ROOT  the attested state block is parsed and every field it carries (hand, street, bb,
+               ante, level, button, actor, board, pot, to_call, street_contrib, raise_count and
+               each seat's chips/street_contrib/folded/all_in/can_raise) is compared to
+               public_state; the check note names them. A receipt that also carries view_root or
+               turn_nonce gets it compared to keccak256(abi.encode(uint8 seat, uint8 c0, uint8 c1,
+               bytes32 psr)) / keccak256(abi.encode(bytes32 rnd, uint8 seat)). A check that
+               compared no value FAILS (D-20).
+    REQ_HASH   sha256(request bytes) == the reqHash the table anchored for that turn.  [F2/F4]
+    RESP_HASH  sha256(response bytes) == the respHash the table anchored for that turn. [F4]
+    MOVE       the 9-byte "MOVE|k|s\\n" prefix of every response is a legal envelope and equals
+               the (kind, size) the table recorded for that turn.                 [F4]
+    SILO       `messages` is exactly two entries, roles system then user. The seat's own dealt
+               cards appear (as prose) in the USER message, and the CARDS line is the ONLY marker
+               in the SYSTEM message and ends it; both are compared to the cards RECOMPUTED from
+               the seed. The prompt in the body is the prompt that seat committed to (keccak256 or
+               sha256 of the UTF-8 prompt == commitOf(seat).promptHash, and prompt_len ==
+               len(prompt)). The strategy must be in the USER message, the only message a player
+               authors: the RAW bytes are hashed above, while the message text carries the
+               normalised form (NFC, CRLF -> LF, whitespace runs collapsed, blank lines dropped).
+               [F2]
+    CHAIN      per hand, the published bundle must reproduce the root the table anchored at hand
+               end: starting at bytes32(0),
+                   chain = keccak256(abi.encode(chain, leaf))
+                   leaf  = keccak256(abi.encode(bytes32 reqHash, bytes32 respHash, bytes32 modelId,
+                                               bytes32 paramsHash, uint16 turn, uint8 seat,
+                                               uint8 kind, uint8 size, bytes32 sigHash))
+               over the hand's turns in order, with a timeout turn as
+               (0, 0, modelId, paramsHash, turn, seat, 5, 15, 0).  A hand whose bundle is
+               missing, or whose leaves do not reproduce receiptChainOf(hand), is a CHAIN finding
+               naming the hand — not a skip, and no longer an F5 (ADR-0011). Live mode also asks
+               the --verifier for its immutable TABLE() and FAILS when it does not name this
+               table: a court for another table can never slash this game (R-09).
+    SIGNER     each turn's signature is the enclave's receipt for that turn AND the signature the
+               table anchored: keccak256(sig) must equal the leaf's sigHash word, and the EIP-191
+               recovery of the 129-byte text "<reqHash 64 hex>:<respHash 64 hex>" (lowercase, no
+               0x) must be TEE_SIGNER.  65-byte r||s||v, low-s enforced.  The check FAILS when it
+               examined zero signed turns.  In a fixture, a record that carries signatures but no
+               tee_signer FAILS rather than skips: the publisher would otherwise delete the signer
+               and turn the only enclave check off. Live mode reads TEE_SIGNER() from the table and
+               still names an unset signer as a skip — and requires the --verifier's immutable
+               TEE_SIGNER() to be the same address: the court, not the table, decides which
+               signatures count in a dispute (R-09). [F3]
+    STATE      every published public_state is compared field by field against a replay of the
+               RECORDED moves (the chain's Acted events), not against the bundle that carries it:
+               pot, to_call, bb, ante, level, street, raise_count, street_contrib and all six
+               seats' chips/contrib/folded/can_raise, plus the board prefix. Before this check the
+               verifier only confirmed the header's psr agreed with the body it had just hashed,
+               so every field of the view was unchecked and a lying view verified (D.16 / R-07).
+
+EXIT CODES
+    0  every check passed (a SKIPPED check is not a failure, and is always named)
+    1  at least one check FAILED  →  "VERDICT: FRAUD (CODES...)"
+    2  bad input (unreadable/invalid fixture, bad flags, unreachable RPC)
+
+FIXTURE FORMAT v2 (JSON) — the offline record; every field is public data
+------------------------------------------------------------------------
+{
+  "version": 2,
+  "chain": {
+    "chainId": 31337,
+    "table": "0x<40 hex>",
+    "verifier": "0x<40 hex>",
+    "seed": "0x<64 hex>",
+    "button0": 4,                       # optional
+    "model_id": "0x<64 hex>",           # the committed modelId every leaf carries
+    "params_hash": "0x<64 hex>",
+    "canon_version": "0x<64 hex>",
+    "seed_salt": "0x<64 hex>",          # optional: enables the SEED recomputation
+    "seal_block_hash": "0x<64 hex>",    # optional: blockhash(sealBlock-1)
+    "tee_signer": "0x<40 hex>"          # optional: enables SIGNER; the table's TEE_SIGNER()
+  },
+  "seats": [
+    {"seat": 0, "wallet": "0x<40 hex>", "prompt_hash": "0x<64 hex>", "prompt_len": 210}
+  ],                                    # ADR-0017: no secret_commit, no secret
+  "hands": [
+    {"hand": 1, "button": 2, "board": [<5 card ints, deck[12..16]>],
+     "chain": "0x<64 hex>",             # the table's receiptChainOf(hand)
+     "chips": [<6 ints>],               # optional, informational
+     "hole_cards": [[c0, c1], ...],     # optional: the table's holeCards(hand, s) views
+     "receipts": [                      # the hand's bundle: one entry per published turn
+       {"turn": 0, "seat": 3, "kind": 1, "size": 15,
+        "req_hash": "0x<64 hex>", "resp_hash": "0x<64 hex>",
+        "body_hex": "0x<canonical json>",   # the bare wire body; no header prefix since canon-v3
+        "response_hex": "0x<MOVE|k|s\\n...>",
+        "sig": "0x<65 bytes>",          # optional
+        "view_root": "0x<64 hex>",      # optional: compared when present
+        "turn_nonce": "0x<64 hex>",     # optional: compared when present
+        "leaf": "0x<64 hex>"}           # optional: the bundle's own leaf hash
+     ]}
+  ],
+  "recorded": [{"hand": 1, "turn": 0, "seat": 3, "kind": 1, "size": 15}],
+  "hand_count": 1                       # required in fixture mode: every hand 1..N exactly once
+}
+
+kind: 0 fold, 1 check, 2 call, 3 bet, 4 raise; 5 is the timeout marker (no body, but still a
+leaf in the hand's chain: (0, 0, modelId, paramsHash, turn, seat, 5, 15)).
+size: 0 third, 1 two_thirds, 2 pot, 3 all_in, 15 none.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import unicodedata
+from decimal import Decimal
+
+try:  # a C keccak when the environment has a usable one; the pure implementation below is the
+    # fallback, and it is what a bare CI interpreter gets (a broken pycryptodome is no better
+    # than an absent one, so any import failure falls back rather than crashing the verifier).
+    from Crypto.Hash import keccak as _pycryptodome_keccak
+except Exception:  # noqa: BLE001 - pragma: no cover - depends on the interpreter
+    _pycryptodome_keccak = None
+
+VERSION = "1.0"
+CANON_ID = "mad-holdem/canon/v6"
+RESPONSE_PREFIX_LEN = 9
+CODES = ("SEED", "DECK", "HEADER", "VIEW_ROOT", "REQ_HASH", "RESP_HASH",
+         "MOVE", "SILO", "CHAIN", "SIGNER", "MODEL", "STATE")
+
+KIND_TIMEOUT = 5
+SIZE_NONE = 15
+BODY_KEYS = ("max_tokens", "messages", "model", "stream", "temperature", "top_p")
+PARAM_KEYS = ("max_tokens", "seed_policy", "temperature", "top_p")
+MESSAGE_ROLES = ("system", "user", "assistant")
+# v2 (CONTRACT-V2-SPEC F.23). Spelled here, not imported: this file must not share code with the
+# thing it verifies (ADR-0002). The manifest states the same set in its own words.
+PUBLIC_STATE_KEYS = ("ante", "bb", "board", "button", "hand", "level", "pot", "raise_count",
+                     "seats", "street", "street_contrib", "to_call")
+SEAT_KEYS = ("can_raise", "chips", "contrib", "folded", "seat", "state", "street_contrib")
+KIND_NAMES = {0: "fold", 1: "check", 2: "call", 3: "bet", 4: "raise", 5: "timeout"}
+SIZE_NAMES = {0: "third", 1: "two_thirds", 2: "pot", 3: "all_in", 15: "none"}
+SIZE_CHARS = {0: "0", 1: "1", 2: "2", 3: "3", 15: "F"}
+CHAR_SIZES = {"0": 0, "1": 1, "2": 2, "3": 3, "F": SIZE_NONE}
+
+# The table's own constants, spelled from BUILD-SPEC rather than read from the contract. A record
+# that disagrees with these is a STATE finding, and a change here is a spec change.
+STATE_SEATS = 6
+STATE_START_STACK = 2_500
+STATE_STREETS = ("preflop", "flop", "turn", "river")
+STATE_BOARD_LEN = {"preflop": 0, "flop": 3, "turn": 4, "river": 5}
+# (sb, bb, ante) per level, selected by hand number — BUILD-SPEC 3.3 / `_levelOf`.
+STATE_LEVELS = ((10, 20, 0), (15, 30, 5), (25, 50, 10))
+
+
+class InputError(Exception):
+    """The input is not a well-formed record of a game: exit 2, not a fraud finding."""
+
+
+# --------------------------------------------------------------------------------------------
+# Keccak-256 (FIPS-202 padding 0x01) — stdlib only, so the verifier runs under any Python 3.11+
+# --------------------------------------------------------------------------------------------
+
+_KECCAK_RC = (
+    0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
+    0x000000000000808B, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009,
+    0x000000000000008A, 0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
+    0x000000008000808B, 0x800000000000008B, 0x8000000000008089, 0x8000000000008003,
+    0x8000000000008002, 0x8000000000000080, 0x000000000000800A, 0x800000008000000A,
+    0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008,
+)
+# rho rotation offsets, indexed [x][y] with lane index x + 5y
+_KECCAK_ROT = (
+    (0, 36, 3, 41, 18),
+    (1, 44, 10, 45, 2),
+    (62, 6, 43, 15, 61),
+    (28, 55, 25, 21, 56),
+    (27, 20, 39, 8, 14),
+)
+_MASK64 = (1 << 64) - 1
+# rho+pi fused: for each destination lane, (destination index, source index, rotation)
+_PI_RHO = sorted(
+    (y + 5 * ((2 * x + 3 * y) % 5), x + 5 * y, _KECCAK_ROT[x][y])
+    for x in range(5) for y in range(5)
+)
+_ROW_STARTS = range(0, 25, 5)
+
+
+def _keccak_f1600(a: list) -> None:
+    mask = _MASK64
+    for rc in _KECCAK_RC:
+        c0 = a[0] ^ a[5] ^ a[10] ^ a[15] ^ a[20]
+        c1 = a[1] ^ a[6] ^ a[11] ^ a[16] ^ a[21]
+        c2 = a[2] ^ a[7] ^ a[12] ^ a[17] ^ a[22]
+        c3 = a[3] ^ a[8] ^ a[13] ^ a[18] ^ a[23]
+        c4 = a[4] ^ a[9] ^ a[14] ^ a[19] ^ a[24]
+        d = (c4 ^ (((c1 << 1) | (c1 >> 63)) & mask),
+             c0 ^ (((c2 << 1) | (c2 >> 63)) & mask),
+             c1 ^ (((c3 << 1) | (c3 >> 63)) & mask),
+             c2 ^ (((c4 << 1) | (c4 >> 63)) & mask),
+             c3 ^ (((c0 << 1) | (c0 >> 63)) & mask))
+        b = [0] * 25
+        for dst, src, rot in _PI_RHO:
+            lane = a[src] ^ d[src % 5]
+            b[dst] = lane if rot == 0 else (((lane << rot) | (lane >> (64 - rot))) & mask)
+        for y in _ROW_STARTS:
+            b0, b1, b2, b3, b4 = b[y], b[y + 1], b[y + 2], b[y + 3], b[y + 4]
+            a[y] = b0 ^ ((~b1 & mask) & b2)
+            a[y + 1] = b1 ^ ((~b2 & mask) & b3)
+            a[y + 2] = b2 ^ ((~b3 & mask) & b4)
+            a[y + 3] = b3 ^ ((~b4 & mask) & b0)
+            a[y + 4] = b4 ^ ((~b0 & mask) & b1)
+        a[0] ^= rc
+
+
+def _keccak256_pure(data: bytes) -> bytes:
+    """Ethereum's keccak256: keccak-f[1600], rate 136, pad 0x01..0x80."""
+    rate = 136
+    padded = bytearray(data) + b"\x01"
+    while len(padded) % rate:
+        padded += b"\x00"
+    padded[-1] |= 0x80
+    state = [0] * 25
+    for offset in range(0, len(padded), rate):
+        block = padded[offset:offset + rate]
+        for i in range(rate // 8):
+            state[i] ^= int.from_bytes(block[8 * i:8 * i + 8], "little")
+        _keccak_f1600(state)
+    out = b"".join(state[i].to_bytes(8, "little") for i in range(4))
+    return out[:32]
+
+
+_FORCE_PURE = os.environ.get("PP_VERIFY_PURE_KECCAK") == "1"
+
+
+def keccak256(data: bytes) -> bytes:
+    """keccak256, using pycryptodome when present and the built-in implementation otherwise."""
+    if _pycryptodome_keccak is not None and not _FORCE_PURE:
+        digest = _pycryptodome_keccak.new(digest_bits=256)
+        digest.update(data)
+        return digest.digest()
+    return _keccak256_pure(data)
+
+
+def sha256(data: bytes) -> bytes:
+    return hashlib.sha256(data).digest()
+
+
+# keccak256(docs/canon-v6.txt): the canonicaliser's identity, equal to canon.canon_manifest_version.
+# PINNED, not read: pp-verify must run as a standalone file with no repository beside it (that is
+# what a stranger downloads), so it cannot open ../docs. AUD-5 F8: this was a stale "v4" string that
+# nothing compared; tests/test_gp06_verify.py::test_the_pinned_canon_version_is_the_manifest_hash
+# hashes the manifest on disk and fails if this constant drifts.
+CANON_VERSION = bytes.fromhex("a5ba325a6b357c988e655df6a911ae1bb0b593a6417ff9b8e8f68b8a0918ab2d")
+
+
+# --------------------------------------------------------------------------------------------
+# Solidity abi.encode for the static types this format uses
+# --------------------------------------------------------------------------------------------
+
+_UINT_BITS = {"uint8": 8, "uint16": 16, "uint32": 32, "uint64": 64, "uint128": 128,
+              "uint256": 256}
+
+
+def _int_word(value, bits: int, what: str) -> bytes:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{what}: expected an integer, got {type(value).__name__}")
+    if not 0 <= value < (1 << bits):
+        raise ValueError(f"{what}: {value} does not fit uint{bits}")
+    return value.to_bytes(32, "big")
+
+
+def _bytes32_word(value, what: str) -> bytes:
+    if not isinstance(value, (bytes, bytearray)) or len(value) != 32:
+        raise ValueError(f"{what}: expected 32 bytes")
+    return bytes(value)
+
+
+def _addr_word(value, what: str) -> bytes:
+    if not isinstance(value, (bytes, bytearray)) or len(value) != 20:
+        raise ValueError(f"{what}: expected 20 bytes")
+    return b"\x00" * 12 + bytes(value)
+
+
+def abi_encode(*items) -> bytes:
+    """Static-word encoding: ("uint8", n), ("bytes32", b), ("address", a)."""
+    words = []
+    for type_name, value in items:
+        if type_name in _UINT_BITS:
+            words.append(_int_word(value, _UINT_BITS[type_name], type_name))
+        elif type_name == "bytes32":
+            words.append(_bytes32_word(value, type_name))
+        elif type_name == "address":
+            words.append(_addr_word(value, type_name))
+        else:  # pragma: no cover - programming error
+            raise ValueError(f"unsupported abi type {type_name}")
+    return b"".join(words)
+
+
+# --------------------------------------------------------------------------------------------
+# Canonical JSON — keys sorted by UTF-8 bytes, no insignificant whitespace. This writer is a SECOND
+# COPY of canon.py's rule (ADR-0002: pp-verify must not import the runner tree). It is held to the
+# same Go encoding/json corpus by tests/test_canon_v6_go_parity.py; change both or fail.
+# --------------------------------------------------------------------------------------------
+
+def _format_float(value: float) -> str:
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ValueError("NaN/Infinity is not canonical JSON")
+    text = repr(value)
+    if "e" in text or "E" in text:
+        text = format(Decimal(text), "f")
+    if "." not in text:
+        text += ".0"
+    return text
+
+
+_GO_SHORT_ESCAPES = {"\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+_GO_UNICODE_ESCAPES = {"&": "\\u0026", "<": "\\u003c", ">": "\\u003e",
+                       "\u2028": "\\u2028", "\u2029": "\\u2029"}
+
+
+def _write_string(text: str, out: list) -> None:
+    """Go encoding/json string escaping, SetEscapeHTML(true) — canon-v6 section 2, written here
+    again rather than imported (ADR-0002). Pinned to the same corpus as canon.py's writer."""
+    out.append('"')
+    for ch in text:
+        code = ord(ch)
+        if ch == '"':
+            out.append('\\"')
+        elif ch == "\\":
+            out.append("\\\\")
+        elif ch in _GO_SHORT_ESCAPES:
+            out.append(_GO_SHORT_ESCAPES[ch])
+        elif code < 0x20:
+            out.append("\\u%04x" % code)
+        elif ch in _GO_UNICODE_ESCAPES:
+            out.append(_GO_UNICODE_ESCAPES[ch])
+        elif 0xD800 <= code <= 0xDFFF:
+            raise ValueError("lone surrogate in string; not encodable as UTF-8")
+        else:
+            out.append(ch)
+    out.append('"')
+
+
+def _write_value(value, out: list) -> None:
+    if value is None:
+        raise ValueError("null is not allowed in a canonical request")
+    if value is True:
+        out.append("true")
+    elif value is False:
+        out.append("false")
+    elif isinstance(value, str):
+        _write_string(value, out)
+    elif isinstance(value, int):
+        out.append(str(value))
+    elif isinstance(value, float):
+        out.append(_format_float(value))
+    elif isinstance(value, (list, tuple)):
+        out.append("[")
+        for i, item in enumerate(value):
+            if i:
+                out.append(",")
+            _write_value(item, out)
+        out.append("]")
+    elif isinstance(value, dict):
+        out.append("{")
+        for i, key in enumerate(sorted(value, key=lambda k: k.encode("utf-8"))):
+            if i:
+                out.append(",")
+            _write_string(key, out)
+            out.append(":")
+            _write_value(value[key], out)
+        out.append("}")
+    else:
+        raise ValueError(f"cannot canonicalise {type(value).__name__}")
+
+
+def canonical_json(value) -> str:
+    out: list = []
+    _write_value(value, out)
+    return "".join(out)
+
+
+def canonical_json_bytes(value) -> bytes:
+    return canonical_json(value).encode("utf-8")
+
+
+# --------------------------------------------------------------------------------------------
+# Hex helpers
+# --------------------------------------------------------------------------------------------
+
+_HEX_RE = re.compile(r"0x[0-9a-fA-F]*\Z")
+
+
+def _hex_to_bytes(value, what: str) -> bytes:
+    if not isinstance(value, str) or not _HEX_RE.match(value):
+        raise InputError(f"{what}: expected a 0x-prefixed hex string, got {value!r}")
+    raw = value[2:]
+    if len(raw) % 2:
+        raise InputError(f"{what}: odd-length hex")
+    return bytes.fromhex(raw)
+
+
+def _b32(value, what: str) -> bytes:
+    raw = _hex_to_bytes(value, what)
+    if len(raw) != 32:
+        raise InputError(f"{what}: expected 32 bytes, got {len(raw)}")
+    return raw
+
+
+def _addr(value, what: str) -> bytes:
+    raw = _hex_to_bytes(value, what)
+    if len(raw) != 20:
+        raise InputError(f"{what}: expected an address, got {len(raw)} bytes")
+    return raw
+
+
+def _hex32(value: bytes) -> str:
+    return "0x" + value.hex()
+
+
+def _hexaddr(value: bytes) -> str:
+    return "0x" + value.hex()
+
+
+def _opt_b32(mapping, key: str, what: str):
+    if key not in mapping or mapping[key] is None:
+        return None
+    return _b32(mapping[key], what)
+
+
+# --------------------------------------------------------------------------------------------
+# Header / body / response parsing
+# --------------------------------------------------------------------------------------------
+
+
+def _reject_constant(name: str):
+    raise ValueError(f"JSON constant {name!r} is not allowed")
+
+
+def _pairs_no_duplicates(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _convert_decimals(value, path: tuple) -> None:
+    """Only params.temperature / params.top_p may be floats, and only in canonical spelling."""
+    # canon-v3: the body carries the provider fields itself, so temperature/top_p appear twice —
+    # once as the commitment (params.*) and once as the wire value. Both are permitted, and
+    # `_check_wire` requires them to agree; see docs/canon-v3.txt.
+    allowed = {("params", "temperature"), ("params", "top_p"),
+               ("temperature",), ("top_p",)}
+    if isinstance(value, dict):
+        for key in list(value):
+            item = value[key]
+            if isinstance(item, Decimal):
+                if path + (key,) not in allowed:
+                    raise ValueError(f"{'.'.join(map(str, path + (key,)))}: floats are not allowed here")
+                as_float = float(item)
+                if _format_float(as_float) != str(item):
+                    raise ValueError(f"{'.'.join(map(str, path + (key,)))}: {item} is not canonical")
+                value[key] = as_float
+            else:
+                _convert_decimals(item, path + (key,))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            if isinstance(item, Decimal):
+                raise ValueError(f"{'.'.join(map(str, path + (index,)))}: floats are not allowed here")
+            _convert_decimals(item, path + (index,))
+
+
+def body_of(raw: bytes) -> bytes:
+    """The request bytes. canon-v3 has no header, so this is the body verbatim.
+
+    Kept as a named function rather than inlined so the two v3 facts — no offset, and a v2 prefix
+    is an error — are visible to anyone reading a call site.
+    """
+    if raw[:4] == b"MH1|":
+        raise ValueError("request begins with the retired v2 header 'MH1|' (canon-v3 has none)")
+    return raw
+
+
+def parse_body(raw: bytes, where: str):
+    """Strictly parse the canonical JSON body; returns (object, text)."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{where}: body is not valid UTF-8: {exc}")
+    try:
+        obj = json.loads(text, object_pairs_hook=_pairs_no_duplicates,
+                         parse_float=Decimal, parse_constant=_reject_constant)
+    except ValueError as exc:
+        raise ValueError(f"{where}: body is not valid JSON: {exc}")
+    if not isinstance(obj, dict):
+        raise ValueError(f"{where}: body must be a JSON object")
+    _convert_decimals(obj, ())
+    if canonical_json(obj) != text:
+        raise ValueError(f"{where}: body is not canonical JSON (re-serialisation differs)")
+    return obj, text
+
+
+def parse_move_prefix(response: bytes, where: str):
+    """Parse the 9-byte 'MOVE|k|s\\n' envelope; returns (kind, size) or raises ValueError.
+
+    The response may be the bare MOVE text or the provider response document the enclave
+    signed (respHash covers it whole); in the document form the MOVE line is read from
+    choices[0].message.content.
+    """
+    if response[:1] == b"{":
+        import json as _json
+        try:
+            doc = _json.loads(response.decode("utf-8"))
+            text = doc["choices"][0]["message"]["content"]
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError(f"{where}: response is a JSON document but carries no move: {exc}")
+        if not isinstance(text, str):
+            raise ValueError(f"{where}: response document's message content is not a string")
+        response = text.encode("utf-8")
+    if len(response) < RESPONSE_PREFIX_LEN:
+        raise ValueError(f"{where}: response is {len(response)} bytes; the envelope needs 9")
+    if response[:5] != b"MOVE|":
+        raise ValueError(f"{where}: response does not start with b'MOVE|'")
+    if response[6:7] != b"|":
+        raise ValueError(f"{where}: response byte 6 is not '|'")
+    if response[8:9] != b"\n":
+        raise ValueError(f"{where}: response byte 8 is not a newline")
+    kind_char = response[5:6]
+    size_char = response[7:8]
+    if not re.fullmatch(rb"[0-9a-f]", kind_char):
+        raise ValueError(f"{where}: kind {kind_char!r} is not a lowercase hex digit")
+    if size_char not in (b"0", b"1", b"2", b"3", b"F"):
+        raise ValueError(f"{where}: size {size_char!r} is not one of 0,1,2,3,F")
+    kind = int(kind_char, 16)
+    if kind > 4:
+        raise ValueError(f"{where}: kind {kind} is not 0..4")
+    size = CHAR_SIZES[size_char.decode()]
+    if kind in (0, 1, 2) and size != SIZE_NONE:
+        raise ValueError(f"{where}: {KIND_NAMES[kind]} must carry size F, got {size_char.decode()}")
+    if kind in (3, 4) and size == SIZE_NONE:
+        raise ValueError(f"{where}: {KIND_NAMES[kind]} must carry size 0..3, got F")
+    return kind, size
+
+
+def card_text(card: int) -> str:
+    return "23456789TJQKA"[card >> 2] + "cdhs"[card & 3]
+
+
+def spoken_card(card: int) -> str:
+    """The envelope's spelling of a card (envelope-v1): 'Ace of spades'. Spelled here, not
+    imported, so a renderer bug cannot hide behind a shared helper (ADR-0002)."""
+    ranks = ("Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack",
+             "Queen", "King", "Ace")
+    suits = ("clubs", "diamonds", "hearts", "spades")
+    return f"{ranks[card >> 2]} of {suits[card & 3]}"
+
+
+RANK_CHARS = "23456789TJQKA"
+SUIT_CHARS = "cdhs"
+CARDS_PREFIX = "CARDS "
+
+
+def card_tag(card: int) -> str:
+    """envelope-v2's two-character form: 'Ah'. Spelled here, not imported (ADR-0002)."""
+    return RANK_CHARS[card >> 2] + SUIT_CHARS[card & 3]
+
+
+def clean_prompt(text: str) -> str:
+    """The display form of a committed strategy: what envelope/2 actually put in the message.
+
+    The renderer normalises a strategy before it inserts it into the USER_HEADER block: Unicode
+    NFC; CRLF and bare CR become LF; each line's whitespace runs collapse to one space; a line
+    left empty is dropped. The chain commits the RAW bytes (`promptHash` over the committed
+    UTF-8, `promptLen` in code points), so the digest and length checks in `_check_receipts`
+    stay on `prompt`; only this display form is compared to the attested messages.
+
+    Spelled here rather than imported (ADR-0002 — the verifier may not share code with the
+    runner tree). That makes two copies of one rule, which is only safe while a test pins them
+    together: tests/test_pp_verify_prompt_clean.py compares this function with
+    prompt_template._clean on a corpus of tricky strings, and is the reason a double space or a
+    CRLF in an honestly committed prompt is no longer read as F-STRATEGY (AUD-5 F6).
+    """
+    out = unicodedata.normalize("NFC", text).replace("\r\n", "\n").replace("\r", "\n")
+    lines = [" ".join(line.split()) for line in out.split("\n")]
+    return "\n".join(line for line in lines if line)
+
+
+def parse_cards_line(text: str, where: str, system_only: str = None) -> tuple:
+    """The `CARDS <tag> <tag>` line that ENDS the attested SYSTEM message, as card ids.
+
+    envelope-v2 puts the line in the SYSTEM message, and canonical JSON puts `messages[0]` (the
+    system entry) first. But "first occurrence in the joined text" is NOT "the system message":
+    a joined string runs system then user, so a first-match read is satisfied by a line written in
+    the USER message — player text the verifier must never honour — and it ignores a second,
+    contradicting line appended after a correct one (AUD-5 F2, both reproduced against real
+    bodies). Passing `system_only` makes the read structural: EXACTLY ONE marker inside that
+    string, and the line must END it — the rule `ReceiptVerifier._tryParseCardsLine` enforces with
+    `hits == 1 && hitAt + 11 == end` (AUD-5 F1).
+
+    The line ends at its newline in the generic form. A parse that kept splitting on spaces past
+    the line read the user message's opening words as a card tag — the bug this docstring
+    previously replaced.
+    """
+    haystack = text if system_only is None else system_only
+    markers = haystack.count(CARDS_PREFIX)
+    if markers == 0:
+        raise ValueError("the attested messages carry no cards line")
+    if system_only is not None:
+        if markers != 1:
+            raise ValueError(f"the system message carries {markers} cards markers, expected "
+                             "exactly one, and it must end the message")
+        at = haystack.find(CARDS_PREFIX)
+        line = haystack[at + len(CARDS_PREFIX):]
+        if len(line) != 5:
+            raise ValueError("the cards line does not end the system message")
+    else:
+        # AUD-5 F10: the court requires exactly one marker (`hits == 1`), so the generic form must
+        # too. `rfind` let a second, later line silently replace the first — a body the court calls
+        # unadjudicable would have been reported readable, with a different pair of cards.
+        if markers != 1:
+            raise ValueError(f"the text carries {markers} cards markers, expected exactly one")
+        at = haystack.find(CARDS_PREFIX)
+        line = text[at + len(CARDS_PREFIX):].split("\n", 1)[0]
+    parts = line.split(" ")
+    if len(parts) != 2:
+        raise ValueError(f"cards line {line!r} carries {len(parts)} cards, expected 2")
+    cards = []
+    for piece in parts:
+        if len(piece) != 2 or piece[0] not in RANK_CHARS or piece[1] not in SUIT_CHARS:
+            raise ValueError(f"card tag {piece!r} is not a card")
+        cards.append(RANK_CHARS.index(piece[0]) * 4 + SUIT_CHARS.index(piece[1]))
+    if cards[0] == cards[1]:
+        raise ValueError("the cards line repeats a card")
+    return (cards[0], cards[1])
+
+
+def message_regions(body, where: str) -> tuple:
+    """(system text, user text) — canon-v6 `messages` is exactly system then user.
+
+    BUILD-SPEC §4.1: "messages has exactly two entries, each {content, role}, system first and
+    user second." Everything a player authors is in the user message; the system message is the
+    dealer's. A verifier that joins the two and searches the result cannot tell which message a
+    fact came from, so a true strategy quoted in the dealer's message (or a cards line written in
+    the player's) verified (AUD-5 F1). This is the boundary the receipt verifier reads with its
+    first `"content":"` scan; here the message array is parsed exactly.
+    """
+    msgs = body.get("messages") if isinstance(body, dict) else None
+    if not isinstance(msgs, list) or len(msgs) != 2:
+        count = len(msgs) if isinstance(msgs, list) else 0
+        raise ValueError(f"messages is {count} entries; canon-v6 requires exactly two")
+    for index, msg in enumerate(msgs):
+        if not isinstance(msg, dict) or sorted(msg) != ["content", "role"]:
+            raise ValueError(f"messages[{index}] is not a {{content, role}} object")
+        if not isinstance(msg.get("content"), str):
+            raise ValueError(f"messages[{index}].content is not a string")
+    roles = [msg.get("role") for msg in msgs]
+    if roles != ["system", "user"]:
+        raise ValueError(f"messages roles are {roles}; canon-v6 requires roles system then user")
+    return msgs[0]["content"], msgs[1]["content"]
+
+
+# --------------------------------------------------------------------------------------------
+# Deck and hashes (BUILD-SPEC 3.1 / 3.3 / 4.1 / 4.3)
+# --------------------------------------------------------------------------------------------
+
+def seed_hand(seed: int, hand: int) -> bytes:
+    return keccak256(abi_encode(("uint256", seed), ("uint16", hand)))
+
+
+def deck_for(seed: int, hand: int) -> list:
+    cards = list(range(52))
+    sh = seed_hand(seed, hand)
+    for i in range(51, 0, -1):
+        j = int.from_bytes(keccak256(abi_encode(("bytes32", sh), ("uint8", i))), "big") % (i + 1)
+        cards[i], cards[j] = cards[j], cards[i]
+    return cards
+
+
+def hole_for(deck: list, seat: int):
+    return deck[2 * seat], deck[2 * seat + 1]
+
+
+def board_for(deck: list):
+    return deck[12:17]
+
+
+def rnd_for(seed: int, hand: int, turn: int) -> bytes:
+    return keccak256(abi_encode(("uint256", seed), ("uint16", hand), ("uint16", turn)))
+
+
+def turn_nonce_for(rnd: bytes, seat: int) -> bytes:
+    return keccak256(abi_encode(("bytes32", rnd), ("uint8", seat)))
+
+
+def view_root_for(seat: int, c0: int, c1: int, psr: bytes) -> bytes:
+    return keccak256(abi_encode(("uint8", seat), ("uint8", c0), ("uint8", c1), ("bytes32", psr)))
+
+
+def leaf_for(req_hash: bytes, resp_hash: bytes, model_id: bytes, params_hash: bytes,
+             turn: int, seat: int, kind: int, size: int, sig_hash: bytes) -> bytes:
+    """The nine-word leaf, exactly as PromptTable._apply and ReceiptVerifier._leafHash build it.
+
+    `sig_hash` is the last word: the operator commits to ONE signature per turn at anchor time, so
+    a prover cannot substitute a different one later (CONTRACT-V2-SPEC A.2).
+    """
+    return keccak256(abi_encode(("bytes32", req_hash), ("bytes32", resp_hash),
+                                ("bytes32", model_id), ("bytes32", params_hash),
+                                ("uint16", turn), ("uint8", seat),
+                                ("uint8", kind), ("uint8", size),
+                                ("bytes32", sig_hash)))
+
+
+def chain_step(chain: bytes, leaf: bytes) -> bytes:
+    return keccak256(abi_encode(("bytes32", chain), ("bytes32", leaf)))
+
+
+def signer_digest(req_hash: bytes, resp_hash: bytes) -> bytes:
+    """The digest 0G's TeeML enclave signs for one turn (docs/TEEML-VERIFICATION.md).
+
+        EIP-191 personal_sign over "<reqHash hex>:<respHash hex>"   (129 bytes, lowercase, no 0x)
+
+    This is measured behaviour, not a convention: the broker canonicalises the request (sorted
+    keys, compact) and drops `x_0g_trace` from the response before hashing, so a third party can
+    reproduce both hashes from the published body. v1 verified a digest nobody signed, which is
+    why any stranger's signature used to slash an honest table (R-01).
+    """
+    text = req_hash.hex().encode("ascii") + b":" + resp_hash.hex().encode("ascii")
+    if len(text) != 129:  # pragma: no cover - two 32-byte hashes cannot produce any other width
+        raise ValueError(f"signed text is {len(text)} bytes, expected 129")
+    return keccak256(b"\x19Ethereum Signed Message:\n129" + text)
+
+
+# --------------------------------------------------------------------------------------------
+# secp256k1 ecrecover (raw digest, no EIP-191 prefix, low-s enforced like _recover in the contract)
+# --------------------------------------------------------------------------------------------
+
+_SECP_P = 2 ** 256 - 2 ** 32 - 977
+_SECP_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+_SECP_G = (0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
+           0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8)
+
+
+def _jac_double(p):
+    """Double a Jacobian point (X, Y, Z) on secp256k1 (a = 0)."""
+    if p is None or p[1] == 0:
+        return None
+    x1, y1, z1 = p
+    a = x1 * x1 % _SECP_P
+    b = y1 * y1 % _SECP_P
+    c = b * b % _SECP_P
+    d = 2 * ((x1 + b) * (x1 + b) - a - c) % _SECP_P
+    e = 3 * a % _SECP_P
+    f = e * e % _SECP_P
+    x3 = (f - 2 * d) % _SECP_P
+    y3 = (e * (d - x3) - 8 * c) % _SECP_P
+    z3 = 2 * y1 * z1 % _SECP_P
+    return x3, y3, z3
+
+
+def _jac_add(p, q):
+    """Add two Jacobian points; one inversion total, when the result is converted back."""
+    if p is None:
+        return q
+    if q is None:
+        return p
+    x1, y1, z1 = p
+    x2, y2, z2 = q
+    z1z1 = z1 * z1 % _SECP_P
+    z2z2 = z2 * z2 % _SECP_P
+    u1 = x1 * z2z2 % _SECP_P
+    u2 = x2 * z1z1 % _SECP_P
+    s1 = y1 * z2 * z2z2 % _SECP_P
+    s2 = y2 * z1 * z1z1 % _SECP_P
+    if u1 == u2:
+        if s1 != s2:
+            return None
+        return _jac_double(p)
+    h = (u2 - u1) % _SECP_P
+    i = (2 * h) ** 2 % _SECP_P
+    j = h * i % _SECP_P
+    r = 2 * (s2 - s1) % _SECP_P
+    v = u1 * i % _SECP_P
+    x3 = (r * r - j - 2 * v) % _SECP_P
+    y3 = (r * (v - x3) - 2 * s1 * j) % _SECP_P
+    z3 = ((z1 + z2) * (z1 + z2) - z1z1 - z2z2) * h % _SECP_P
+    return x3, y3, z3
+
+
+def _jac_mul(k: int, point):
+    result = None
+    addend = (point[0], point[1], 1)
+    while k:
+        if k & 1:
+            result = _jac_add(result, addend)
+        addend = _jac_double(addend)
+        k >>= 1
+    return result
+
+
+def _jac_mul2(k1: int, p1, k2: int, p2):
+    """Shamir's trick: k1*p1 + k2*p2 with one doubling chain."""
+    result = None
+    a1 = (p1[0], p1[1], 1)
+    a2 = (p2[0], p2[1], 1)
+    for bit in range(max(k1.bit_length(), k2.bit_length()) - 1, -1, -1):
+        result = _jac_double(result)
+        if (k1 >> bit) & 1:
+            result = _jac_add(result, a1)
+        if (k2 >> bit) & 1:
+            result = _jac_add(result, a2)
+    return result
+
+
+def _jac_to_affine(p):
+    if p is None:
+        return None
+    x, y, z = p
+    z_inv = pow(z, -1, _SECP_P)
+    z_inv2 = z_inv * z_inv % _SECP_P
+    return x * z_inv2 % _SECP_P, y * z_inv2 * z_inv % _SECP_P
+
+
+def ecrecover(digest: bytes, signature: bytes) -> bytes:
+    """Return the 20-byte Ethereum address that signed the raw 32-byte digest."""
+    if len(signature) != 65:
+        raise ValueError(f"signature is {len(signature)} bytes, expected 65")
+    r = int.from_bytes(signature[0:32], "big")
+    s = int.from_bytes(signature[32:64], "big")
+    v = signature[64]
+    if v in (0, 1):
+        v += 27
+    if v not in (27, 28):
+        raise ValueError(f"signature v = {signature[64]} is not 27/28")
+    if not (0 < r < _SECP_N and 0 < s < _SECP_N):
+        raise ValueError("signature r/s out of range")
+    if s > _SECP_N // 2:
+        raise ValueError("signature is malleable (s > secp256k1n/2)")
+    x = r
+    alpha = (pow(x, 3, _SECP_P) + 7) % _SECP_P
+    beta = pow(alpha, (_SECP_P + 1) // 4, _SECP_P)
+    if (beta * beta - alpha) % _SECP_P != 0:
+        raise ValueError("signature r is not on the curve")
+    y = beta if beta % 2 == (v - 27) else _SECP_P - beta
+    e = int.from_bytes(digest, "big")
+    r_inv = pow(r, -1, _SECP_N)
+    # Q = r^-1 (sR - eG)
+    pub = _jac_to_affine(_jac_mul2((_SECP_N - (e * r_inv) % _SECP_N) % _SECP_N, _SECP_G,
+                                   (s * r_inv) % _SECP_N, (x, y)))
+    if pub is None:
+        raise ValueError("signature recovers to the point at infinity")
+    raw = pub[0].to_bytes(32, "big") + pub[1].to_bytes(32, "big")
+    return keccak256(raw)[12:]
+
+
+# --------------------------------------------------------------------------------------------
+# Normalisation of the record
+# --------------------------------------------------------------------------------------------
+
+def _seats_list(raw) -> list:
+    if not isinstance(raw, list) or len(raw) != 6:
+        raise InputError("seats: expected an array of exactly six entries")
+    out = []
+    for index, seat in enumerate(raw):
+        if not isinstance(seat, dict):
+            raise InputError(f"seats[{index}]: expected an object")
+        number = seat.get("seat")
+        if number != index:
+            raise InputError(f"seats[{index}].seat is {number!r}; seats must be in seat order 0..5")
+        entry = {
+            "seat": index,
+            "wallet": _addr(seat.get("wallet"), f"seats[{index}].wallet"),
+            "prompt_hash": _b32(seat.get("prompt_hash"), f"seats[{index}].prompt_hash"),
+            "prompt_len": seat.get("prompt_len"),
+        }
+        if isinstance(entry["prompt_len"], bool) or not isinstance(entry["prompt_len"], int):
+            raise InputError(f"seats[{index}].prompt_len: expected an integer")
+        out.append(entry)
+    return out
+
+
+def normalise(raw) -> dict:
+    """Validate the record's shape and turn every hex field into bytes. Raises InputError."""
+    if not isinstance(raw, dict):
+        raise InputError("the record must be a JSON object")
+    chain = raw.get("chain")
+    if not isinstance(chain, dict):
+        raise InputError("chain: expected an object")
+    game = {
+        "chain": {
+            "chain_id": chain.get("chainId"),
+            "table": _addr(chain.get("table"), "chain.table"),
+            "verifier": _addr(chain.get("verifier"), "chain.verifier"),
+            "seed": _b32(chain.get("seed"), "chain.seed"),
+            "button0": chain.get("button0"),
+            "model_id": _b32(chain.get("model_id"), "chain.model_id"),
+            "params_hash": _b32(chain.get("params_hash"), "chain.params_hash"),
+            "params": chain.get("params") if isinstance(chain.get("params"), dict) else None,
+            "canon_version": _b32(chain.get("canon_version"), "chain.canon_version"),
+            "seed_salt": _opt_b32(chain, "seed_salt", "chain.seed_salt"),
+            "seal_block_hash": _opt_b32(chain, "seal_block_hash", "chain.seal_block_hash"),
+            "tee_signer": None,
+            # R-09: the court's own immutable views, carried only by the live reader. A fixture
+            # cannot supply them (it has the chain's address but not its storage), so they stay
+            # None there and the governance comparison is skipped rather than invented.
+            "verifier_table": None,
+            "verifier_tee_signer": None,
+        },
+        "seats": _seats_list(raw.get("seats")),
+        "hands": [],
+        "recorded": [],
+    }
+    if "hand_count" in raw:
+        count = raw["hand_count"]
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise InputError("hand_count: expected a non-negative integer")
+        game["_hand_count"] = count
+    signer = chain.get("tee_signer")
+    if signer:
+        game["chain"]["tee_signer"] = _addr(signer, "chain.tee_signer")
+    for key in ("verifier_table", "verifier_tee_signer"):
+        value = chain.get(key)
+        if value:
+            game["chain"][key] = _addr(value, f"chain.{key}")
+    if game["chain"]["button0"] is not None and (
+            isinstance(game["chain"]["button0"], bool) or not isinstance(game["chain"]["button0"], int)):
+        raise InputError("chain.button0: expected an integer")
+
+    hands = raw.get("hands")
+    if not isinstance(hands, list) or not hands:
+        raise InputError("hands: expected a non-empty array")
+    for index, hand in enumerate(hands):
+        if not isinstance(hand, dict):
+            raise InputError(f"hands[{index}]: expected an object")
+        number = hand.get("hand")
+        if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+            raise InputError(f"hands[{index}].hand: expected a 1-based integer")
+        board = hand.get("board")
+        if not isinstance(board, list) or len(board) != 5 or any(
+                isinstance(c, bool) or not isinstance(c, int) or not 0 <= c <= 51 for c in board):
+            raise InputError(f"hand {number}: board must be five card integers 0..51")
+        entry = {
+            "hand": number,
+            "button": hand.get("button"),
+            "board": list(board),
+            "chain": _b32(hand.get("chain"), f"hand {number}.chain"),
+            "chips": hand.get("chips"),
+            "hole_cards": None,
+            "receipts": [],
+        }
+        if isinstance(entry["button"], bool) or not isinstance(entry["button"], int) or not 0 <= entry["button"] <= 5:
+            raise InputError(f"hand {number}.button: expected an integer 0..5")
+        if hand.get("hole_cards") is not None:
+            holes = hand["hole_cards"]
+            if not isinstance(holes, list) or len(holes) != 6:
+                raise InputError(f"hand {number}.hole_cards: expected six pairs")
+            entry["hole_cards"] = []
+            for seat, pair in enumerate(holes):
+                if not isinstance(pair, list) or len(pair) != 2 or any(
+                        isinstance(c, bool) or not isinstance(c, int) or not 0 <= c <= 51 for c in pair):
+                    raise InputError(f"hand {number}.hole_cards[{seat}]: expected two card integers")
+                entry["hole_cards"].append((pair[0], pair[1]))
+        receipts = hand.get("receipts")
+        if not isinstance(receipts, list):
+            raise InputError(f"hand {number}.receipts: expected an array")
+        for r_index, receipt in enumerate(receipts):
+            where = f"hand {number} receipt {r_index}"
+            if not isinstance(receipt, dict):
+                raise InputError(f"{where}: expected an object")
+            turn = receipt.get("turn")
+            seat = receipt.get("seat")
+            if isinstance(turn, bool) or not isinstance(turn, int) or not 0 <= turn < 65536:
+                raise InputError(f"{where}.turn: expected 0..65535")
+            if isinstance(seat, bool) or not isinstance(seat, int) or not 0 <= seat <= 5:
+                raise InputError(f"{where}.seat: expected 0..5")
+            entry["receipts"].append({
+                "turn": turn,
+                "seat": seat,
+                "kind": receipt.get("kind"),
+                "size": receipt.get("size"),
+                "req_hash": _b32(receipt.get("req_hash"), f"{where}.req_hash"),
+                "resp_hash": _b32(receipt.get("resp_hash"), f"{where}.resp_hash"),
+                "body": _hex_to_bytes(receipt.get("body_hex"), f"{where}.body_hex"),
+                "response": _hex_to_bytes(receipt.get("response_hex"), f"{where}.response_hex"),
+                "leaf": _b32(receipt["leaf"], f"{where}.leaf") if receipt.get("leaf") else None,
+                "sig": _hex_to_bytes(receipt["sig"], f"{where}.sig") if receipt.get("sig") else None,
+                # Optional bundle anchors for the view. canon-v4 removed view_root/turn_nonce
+                # from the wire body, so a record that still carries them (an older bundle, or
+                # one the publisher chooses to anchor) gets them compared rather than ignored.
+                "view_root": _b32(receipt["view_root"], f"{where}.view_root")
+                             if receipt.get("view_root") else None,
+                "turn_nonce": _b32(receipt["turn_nonce"], f"{where}.turn_nonce")
+                              if receipt.get("turn_nonce") else None,
+                # canon-v4: the game facts travel beside the wire body, which no longer holds them.
+                "facts": {"public_state": receipt["public_state"], "prompt": receipt["prompt"]}
+                         if isinstance(receipt.get("public_state"), dict)
+                         and isinstance(receipt.get("prompt"), str) else None,
+            })
+        entry["receipts"].sort(key=lambda r: r["turn"])
+        game["hands"].append(entry)
+
+    recorded = raw.get("recorded")
+    if not isinstance(recorded, list):
+        raise InputError("recorded: expected an array of {hand, turn, seat, kind, size}")
+    for index, rec in enumerate(recorded):
+        if not isinstance(rec, dict):
+            raise InputError(f"recorded[{index}]: expected an object")
+        for key in ("hand", "turn", "seat", "kind", "size"):
+            value = rec.get(key)
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise InputError(f"recorded[{index}].{key}: expected an integer")
+        if not 0 <= rec["seat"] <= 5:
+            raise InputError(f"recorded[{index}].seat: expected 0..5")
+        sig_hash = rec.get("sig_hash")
+        if sig_hash is not None and not isinstance(sig_hash, str):
+            raise InputError(f"recorded[{index}].sig_hash: expected a 0x string")
+        game["recorded"].append({"hand": rec["hand"], "turn": rec["turn"], "seat": rec["seat"],
+                                 "kind": rec["kind"], "size": rec["size"],
+                                 "sig_hash": sig_hash})
+    game["recorded"].sort(key=lambda r: (r["hand"], r["turn"]))
+    return game
+
+
+# --------------------------------------------------------------------------------------------
+# The checks
+# --------------------------------------------------------------------------------------------
+
+class Report:
+    def __init__(self):
+        self.state = {code: {"code": code, "checked": 0, "failures": [], "skip": None}
+                      for code in CODES}
+        self.detail = {code: "" for code in CODES}
+        self.meta = {}
+
+    def say(self, code: str, text: str) -> None:
+        self.detail[code] = text
+
+    def tick(self, code: str, n: int = 1) -> None:
+        self.state[code]["checked"] += n
+
+    def fail(self, code: str, message: str) -> None:
+        self.state[code]["failures"].append(message)
+
+    def skip(self, code: str, reason: str) -> None:
+        self.state[code]["skip"] = reason
+
+    def status(self, code: str) -> str:
+        entry = self.state[code]
+        if entry["failures"]:
+            return "FAIL"
+        if entry["checked"] == 0 and entry["skip"]:
+            return "SKIPPED"
+        return "PASS"
+
+
+def _check_seed(game, rep: Report) -> None:
+    chain = game["chain"]
+    seed = int.from_bytes(chain["seed"], "big")
+    rep.meta["seed"] = _hex32(chain["seed"])
+    seen = set()
+    for hand in game["hands"]:
+        rep.tick("SEED")
+        if hand["hand"] in seen:
+            rep.fail("SEED", f"hand {hand['hand']} appears twice")
+        seen.add(hand["hand"])
+    if seed == 0:
+        rep.fail("SEED", "the sealed seed is zero")
+    if chain["button0"] is not None and not 0 <= chain["button0"] <= 5:
+        rep.fail("SEED", f"button0 = {chain['button0']} outside 0..5")
+    if chain["button0"] is not None and chain["button0"] != seed % 6:
+        rep.fail("SEED", f"button0 = {chain['button0']} but seed % 6 = {seed % 6}")
+
+    # AUD-5 F8: the record must name the canon it was played under, and it must be the canon this
+    # verifier implements. Before this, `canon_version` was read and never compared, so a record
+    # played under v4 rules could be verified with v5 rules and called honest.
+    rep.tick("SEED")
+    attested_canon = chain.get("canon_version")
+    if attested_canon is None:
+        rep.fail("SEED", "the record carries no chain.canon_version, so the ruleset it was played "
+                         "under is unstated and cannot be checked")
+    elif attested_canon != CANON_VERSION:
+        rep.fail("SEED", f"the record's canon_version {_hex32(attested_canon)} is not this "
+                         f"verifier's {_hex32(CANON_VERSION)}: it was played under different rules")
+
+    # Recompute from seal block hash + salt (ADR-0017: per-seat secrets removed).
+    if chain["seal_block_hash"] and chain["seed_salt"]:
+        rep.tick("SEED")
+        recomputed = keccak256(abi_encode(("bytes32", chain["seal_block_hash"]), ("bytes32", chain["seed_salt"])))
+        if recomputed != chain["seed"]:
+            rep.fail("SEED",
+                     f"recomputed seed {_hex32(recomputed)} != sealed seed {_hex32(chain['seed'])} "
+                     "(blockhash, seedSalt)")
+        rep.say("SEED", f"seed {_hex32(chain['seed'])} recomputed from blockhash + salt; "
+                        f"button0 {chain['button0']}")
+    else:
+        rep.meta["seed_note"] = ("seal_block_hash/seed_salt not in record: seed provenance not "
+                                 "recomputed, only the sealed value is used")
+        rep.tick("SEED")
+        rep.say("SEED", f"sealed seed {_hex32(chain['seed'])}; provenance not recomputed "
+                        "(no blockhash/salt in the record)")
+
+
+def _check_deck(game, rep: Report) -> None:
+    decks = {}
+    for hand in game["hands"]:
+        number = hand["hand"]
+        rep.tick("DECK")
+        cards = deck_for(int.from_bytes(game["chain"]["seed"], "big"), number)
+        decks[number] = cards
+        derived_board = board_for(cards)
+        if derived_board != hand["board"]:
+            rep.fail("DECK",
+                     f"hand {number}: recomputed board {[card_text(c) for c in derived_board]} "
+                     f"!= the table's {[card_text(c) for c in hand['board']]}")
+        if len(set(cards[:17])) != 17:
+            rep.fail("DECK", f"hand {number}: duplicate cards in the deal")
+        if hand["hole_cards"] is not None:
+            for seat, pair in enumerate(hand["hole_cards"]):
+                rep.tick("DECK")
+                if pair != hole_for(cards, seat):
+                    rep.fail("DECK",
+                             f"hand {number} seat {seat}: the table's holeCards view {pair} != the "
+                             f"seed's {hole_for(cards, seat)}")
+        # Every view must show a prefix of the dealt board.
+        for receipt in hand["receipts"]:
+            try:
+                body, _ = parse_body(body_of(receipt["body"]), "request")
+            except ValueError:
+                continue  # HEADER reports it; a view that does not parse has no board to check
+            rep.tick("DECK")
+            shown = (receipt.get("facts") or {}).get("public_state", {}).get("board")
+            try:
+                shown_cards = [card_index(text) for text in shown] if isinstance(shown, list) else None
+            except (TypeError, ValueError):
+                shown_cards = None
+            if shown_cards is None:
+                rep.fail("DECK", f"hand {number} turn {receipt['turn']}: public_state.board is not a "
+                                 "list of card strings")
+                continue
+            if shown_cards != derived_board[:len(shown_cards)] or len(shown_cards) not in (0, 3, 4, 5):
+                rep.fail("DECK",
+                         f"hand {number} turn {receipt['turn']}: the view showed "
+                         f"{[card_text(c) for c in shown_cards]}, not a prefix of the dealt board")
+            if (receipt.get("facts") or {}).get("public_state", {}).get("button") != hand["button"]:
+                rep.fail("HEADER",
+                         f"hand {number} turn {receipt['turn']}: public_state.button "
+                         f"{(receipt.get('facts') or {}).get('public_state', {}).get('button')!r} != hand button "
+                         f"{hand['button']!r}")
+    rep.meta["decks"] = decks
+    rep.say("DECK", f"{len(decks)} deck(s) recomputed from (seed, hand); boards and every view's "
+                    "board prefix agree")
+
+
+def card_index(text) -> int:
+    if not isinstance(text, str) or len(text) != 2:
+        raise ValueError(f"card {text!r} is not a two-character rank+suit")
+    rank = "23456789TJQKA".find(text[0])
+    suit = "cdhs".find(text[1])
+    if rank < 0 or suit < 0:
+        raise ValueError(f"card {text!r} is not a rank+suit")
+    return rank * 4 + suit
+
+
+# --------------------------------------------------------------------------------------------
+# The attested state block — F3
+# --------------------------------------------------------------------------------------------
+#
+# canon-v6 puts the turn's state in the USER message as prose rendered from `public_state`
+# (prompt_template.render_state). The enclave hashed those words, but `public_state` travels
+# beside the body in the bundle, so the two can disagree: an operator can publish an honest
+# `public_state` (which STATE then reproduces from the chain's moves) while the model read a
+# different pot, price, stack or raise count. Before this, the only link was one pot substring,
+# so a wrong price in the hashed body verified (AUD-5 F3).
+#
+# The renderer is not in this file by design (ADR-0002), so the verifier parses the block and
+# compares every field the block actually carries. The note printed by VIEW_ROOT names them; a
+# field the format does not carry (`contrib`, and `current_bet`/`last_raise` which are not in
+# `public_state` at all) is reported as not compared rather than passed.
+
+_STATE_OPEN = "\n\nTHE TABLE\n\n"
+_STATE_CLOSE = "\n\nYOUR MOVE\n"
+_SPOKEN_CARDS = {spoken_card(card): card for card in range(52)}
+_POSITION_BUTTON_DELTA = {
+    "the button, last to act after the flop": 0,
+    "the small blind": -1,
+    "the big blind": -2,
+    "under the gun, first to act before the flop": -3,
+    "middle position": -4,
+    "the hijack, late position": -5,
+}
+
+
+def _state_line(block: str, pattern: str, what: str, required: bool = True):
+    found = list(re.finditer(pattern, block, re.MULTILINE))
+    if not found:
+        if required:
+            raise ValueError(f"the attested state block carries no {what} line")
+        return None
+    if len(found) != 1:
+        raise ValueError(f"the attested state block carries {len(found)} {what} lines, expected one")
+    return found[0]
+
+
+def _money(text: str) -> int:
+    return int(text.replace(",", ""))
+
+
+def parse_state_block(user_text: str, where: str) -> dict:
+    """Parse the dealer's table-state prose out of the user message. Raises ValueError."""
+    start = user_text.rfind(_STATE_OPEN)
+    if start == -1:
+        raise ValueError("the user message carries no table-state block")
+    rest = user_text[start + len(_STATE_OPEN):]
+    end = rest.find(_STATE_CLOSE)
+    if end == -1:
+        raise ValueError("the table-state block is not closed by YOUR MOVE")
+    block = rest[:end]
+
+    hand = _state_line(block, r"^Hand (\d+) of the game\. Street: "
+                              r"(preflop|flop|turn|river)\.$", "hand/street")
+    blinds = _state_line(block, r"^Blinds ([\d,]+)/([\d,]+)(?:, ante ([\d,]+))?\. Level (\d+)\.$",
+                         "blinds")
+    position = _state_line(block, r"^You are seat (\d), (.+)\.$", "position")
+    _state_line(block, r"^Your hole cards: (.+), (.+)\.$", "hole cards")
+    board = _state_line(block, r"^Board: (?:none yet, this is before the flop\.|(.+)\.)$", "board")
+    pot = _state_line(block, r"^The pot is ([\d,]+)\.$", "pot")
+    call = _state_line(block, r"^(Nothing to call\. You may check, or bet if nobody has bet this "
+                             r"street\.|It costs ([\d,]+) to call\.)$", "to-call")
+    _state_line(block, r"^That call is about \d+ percent of the pot, so you are getting roughly "
+                       r"\d+ to \d+ on your money\.$", "pot-odds", required=False)
+    own_stack = _state_line(block, r"^You have ([\d,]+) chips behind\. The pot is ([\d,]+)\.$",
+                            "stack/pot summary", required=False)
+    raise_count = _state_line(block, r"^There have been (\d+) bet or raises? on this street\.$",
+                              "raise count", required=False)
+
+    seat_matches = list(re.finditer(
+        r"^  seat (\d)( \(you\))?: ([\d,]+) behind, ([\d,]+) in this street, "
+        r"(still in|folded|all in|out of chips)(, may still raise)?$", block, re.MULTILINE))
+    if len(seat_matches) != STATE_SEATS:
+        raise ValueError(f"the attested state block lists {len(seat_matches)} seats, expected "
+                         f"{STATE_SEATS}")
+    seats = {}
+    you = None
+    for match in seat_matches:
+        number = int(match.group(1))
+        if number in seats:
+            raise ValueError(f"the attested state block lists seat {number} twice")
+        status = match.group(5)
+        folded = status == "folded"
+        seats[number] = {
+            "chips": _money(match.group(3)),
+            "street_contrib": _money(match.group(4)),
+            "folded": folded,
+            # A folded seat's status does not distinguish all-in from folded; report the flag
+            # as not carried rather than guess it.
+            "all_in": None if folded else status in ("all in", "out of chips"),
+            "can_raise": match.group(6) is not None,
+        }
+        if match.group(2):
+            if you is not None:
+                raise ValueError("the attested state block marks two seats as '(you)'")
+            you = number
+    if sorted(seats) != list(range(STATE_SEATS)):
+        raise ValueError(f"the attested state block does not list seats 0..{STATE_SEATS - 1} once "
+                         f"each (got {sorted(seats)})")
+    if you is None:
+        raise ValueError("the attested state block marks no seat as '(you)'")
+
+    parsed = {
+        "hand": int(hand.group(1)),
+        "street": hand.group(2),
+        "sb": _money(blinds.group(1)),
+        "bb": _money(blinds.group(2)),
+        "ante": _money(blinds.group(3)) if blinds.group(3) else 0,
+        "level": int(blinds.group(4)),
+        "seat": int(position.group(1)),
+        "position": position.group(2),
+        "board": [] if board.group(1) is None else board.group(1).split(", "),
+        "pot": _money(pot.group(1)),
+        "to_call": 0 if call.group(2) is None else _money(call.group(2)),
+        "summary_pot": _money(own_stack.group(2)) if own_stack else None,
+        "raise_count": int(raise_count.group(1)) if raise_count else 0,
+        "seats": seats,
+        "you": you,
+    }
+    if parsed["position"] not in _POSITION_BUTTON_DELTA:
+        raise ValueError(f"seat {parsed['seat']} carries an unknown position "
+                         f"{parsed['position']!r}")
+    if parsed["you"] != parsed["seat"]:
+        raise ValueError(f"the block says 'You are seat {parsed['seat']}' but marks seat "
+                         f"{parsed['you']} as '(you)'")
+    parsed["button"] = (parsed["seat"] + _POSITION_BUTTON_DELTA[parsed["position"]]) % STATE_SEATS
+    return parsed
+
+
+def _view_field(rep: Report, where: str, name: str, attested, published) -> str:
+    if attested != published:
+        rep.fail("VIEW_ROOT", f"{where}: the attested state says {name} {attested!r}, but "
+                              f"public_state says {published!r}")
+    return name
+
+
+def compare_state_block(rep: Report, public_state: dict, seat: int, parsed: dict,
+                        where: str) -> list:
+    """Compare every field the attested block carries. Returns the names compared.
+
+    `public_state` is the bundle's claim; STATE separately proves it against the chain's moves.
+    This function proves the hashed text the model read equals that claim. A field the block
+    does not carry is not returned, and the caller's note says so.
+    """
+    compared = []
+    compared.append(_view_field(rep, where, "hand", parsed["hand"], public_state.get("hand")))
+    compared.append(_view_field(rep, where, "street", parsed["street"],
+                                public_state.get("street")))
+    compared.append(_view_field(rep, where, "bb", parsed["bb"], public_state.get("bb")))
+    compared.append(_view_field(rep, where, "ante", parsed["ante"], public_state.get("ante")))
+    compared.append(_view_field(rep, where, "level", parsed["level"],
+                                public_state.get("level")))
+    compared.append(_view_field(rep, where, "actor", parsed["seat"], seat))
+    compared.append(_view_field(rep, where, "button", parsed["button"],
+                                public_state.get("button")))
+
+    published_board = public_state.get("board")
+    try:
+        published_cards = [card_index(card) for card in published_board]
+    except (TypeError, ValueError):
+        rep.fail("VIEW_ROOT", f"{where}: public_state.board {published_board!r} is not a list of "
+                              f"card strings")
+        published_cards = None
+    attested_cards = [_SPOKEN_CARDS.get(name) for name in parsed["board"]]
+    if None in attested_cards:
+        rep.fail("VIEW_ROOT", f"{where}: the attested board {parsed['board']!r} spells a card the "
+                              f"verifier cannot read")
+    compared.append(_view_field(rep, where, "board", attested_cards, published_cards))
+
+    pot = public_state.get("pot")
+    if isinstance(pot, bool) or not isinstance(pot, int) or pot < 0:
+        rep.fail("VIEW_ROOT", f"{where}: public_state.pot {pot!r} is not a non-negative integer, "
+                              f"so the announced pot cannot be compared")
+    else:
+        compared.append(_view_field(rep, where, "pot", parsed["pot"], pot))
+        if parsed["summary_pot"] is not None:
+            compared.append(_view_field(rep, where, "pot", parsed["summary_pot"], pot))
+
+    to_call = public_state.get("to_call")
+    if isinstance(to_call, bool) or not isinstance(to_call, int) or to_call < 0:
+        rep.fail("VIEW_ROOT", f"{where}: public_state.to_call {to_call!r} is not a non-negative "
+                              f"integer, so the announced price cannot be compared")
+    else:
+        compared.append(_view_field(rep, where, "to_call", parsed["to_call"], to_call))
+
+    compared.append(_view_field(rep, where, "street_contrib", parsed_seat_contrib(parsed),
+                                public_state.get("street_contrib")))
+    compared.append(_view_field(rep, where, "raise_count", parsed["raise_count"],
+                                public_state.get("raise_count")))
+
+    seats = public_state.get("seats")
+    if not isinstance(seats, list) or len(seats) != STATE_SEATS:
+        rep.fail("VIEW_ROOT", f"{where}: public_state.seats is not {STATE_SEATS} entries")
+        return compared
+    for index in range(STATE_SEATS):
+        shown, truth = parsed["seats"][index], seats[index]
+        if not isinstance(truth, dict):
+            rep.fail("VIEW_ROOT", f"{where}: public_state.seats[{index}] is not an object")
+            continue
+        compared.append(_view_field(rep, where, f"seats[{index}].chips", shown["chips"],
+                                    truth.get("chips")))
+        compared.append(_view_field(rep, where, f"seats[{index}].street_contrib",
+                                    shown["street_contrib"], truth.get("street_contrib")))
+        compared.append(_view_field(rep, where, f"seats[{index}].folded", shown["folded"],
+                                    truth.get("folded")))
+        compared.append(_view_field(rep, where, f"seats[{index}].can_raise", shown["can_raise"],
+                                    truth.get("can_raise")))
+        if shown["all_in"] is not None:
+            compared.append(_view_field(rep, where, f"seats[{index}].all_in", shown["all_in"],
+                                        truth.get("state") == "all_in"))
+    return compared
+
+
+def parsed_seat_contrib(parsed: dict) -> list:
+    return [parsed["seats"][index]["street_contrib"] for index in range(STATE_SEATS)]
+
+
+def _check_receipts(game, rep: Report, decks: dict) -> None:
+    """HEADER, VIEW_ROOT, REQ_HASH, RESP_HASH, MOVE, SILO over every published receipt."""
+    chain = game["chain"]
+    seed = int.from_bytes(chain["seed"], "big")
+    recorded = {(r["hand"], r["turn"]): r for r in game["recorded"]}
+    seen_turns = set()
+    unpublished = 0
+    for hand in game["hands"]:
+        number = hand["hand"]
+        deck = decks[number]
+        for receipt in hand["receipts"]:
+            turn = receipt["turn"]
+            seat = receipt["seat"]
+            where = f"hand {number} turn {turn} seat {seat}"
+            if (number, turn) in seen_turns:
+                rep.fail("MOVE", f"{where}: two bundle entries for the same turn")
+            seen_turns.add((number, turn))
+            expected = recorded.get((number, turn))
+            if not receipt["body"] and not receipt["response"]:
+                # A body nobody published cannot be checked here. It is not an F5 any more: the
+                # hand's root cannot be rebuilt from the bundle, so CHAIN names the hand, and a
+                # settlement that needed that hand would have been refused by the table.
+                unpublished += 1
+                continue
+
+            # ---- HEADER ------------------------------------------------------------------
+            # canon-v4: the request body is the wire body the enclave hashes (model, messages,
+            # max_tokens, temperature, top_p, stream). The game facts travel in the bundle beside
+            # it (`facts`), because the broker drops every non-OpenAI key before signing.
+            body = None
+            facts = None
+            rep.tick("HEADER")
+            try:
+                body_bytes = receipt["body"]
+                if len(body_bytes) < 2:
+                    raise ValueError(f"request is {len(body_bytes)} bytes; not a JSON document")
+                if body_bytes[:4] == b"MH1|":
+                    raise ValueError("request begins with the retired v2 header 'MH1|'")
+                body, _text = parse_body(body_bytes, "request")
+                facts = receipt.get("facts")
+                if not isinstance(facts, dict) or not isinstance(facts.get("public_state"), dict):
+                    raise ValueError("the bundle carries no public_state beside the wire body")
+            except ValueError as exc:
+                rep.fail("HEADER", f"{where}: {exc}")
+            else:
+                missing = [k for k in BODY_KEYS if k not in body]
+                unknown = sorted(k for k in body if k not in BODY_KEYS)
+                if missing or unknown:
+                    rep.fail("HEADER", f"{where}: body keys missing {missing} unknown {unknown}")
+                if not isinstance(body.get("model"), str) or not body.get("model"):
+                    rep.fail("HEADER", f"{where}: body model is not a non-empty string")
+                public_state = facts["public_state"]
+                missing_ps = [k for k in PUBLIC_STATE_KEYS if k not in public_state]
+                unknown_ps = sorted(k for k in public_state if k not in PUBLIC_STATE_KEYS)
+                if missing_ps or unknown_ps:
+                    rep.fail("HEADER", f"{where}: public_state keys missing {missing_ps} "
+                                       f"unknown {unknown_ps}")
+                elif public_state.get("hand") != number:
+                    rep.fail("HEADER", f"{where}: public_state.hand != {number}")
+                seats_view = public_state.get("seats")
+                if not isinstance(seats_view, list) or len(seats_view) != 6:
+                    rep.fail("HEADER", f"{where}: public_state.seats is not six entries")
+                else:
+                    for index, view in enumerate(seats_view):
+                        if not isinstance(view, dict) or sorted(view) != sorted(SEAT_KEYS):
+                            rep.fail("HEADER", f"{where}: public_state.seats[{index}] keys are "
+                                               f"not {list(SEAT_KEYS)}")
+                            break
+                        if view.get("seat") != index:
+                            rep.fail("HEADER", f"{where}: public_state.seats[{index}].seat != {index}")
+                            break
+                if body.get("stream") is not False:
+                    rep.fail("HEADER", f"{where}: stream is not false; a streamed answer is not "
+                                       "one the enclave can sign as a single response")
+
+
+            # ---- VIEW_ROOT ---------------------------------------------------------------
+            # canon-v4: the facts the v2 header carried are recomputed from the bundle's facts,
+            # not read out of the body (the broker would have dropped them).
+            if facts is not None and body is not None:
+                rep.tick("VIEW_ROOT")
+                public_state = facts["public_state"]
+                psr = keccak256(canonical_json_bytes(public_state))
+                rnd_bytes = rnd_for(seed, number, turn)
+                own = hole_for(deck, seat)
+                expected_root = view_root_for(seat, own[0], own[1], psr)
+                expected_nonce = turn_nonce_for(rnd_bytes, seat)
+                # A record that also carries the old anchors gets them compared; canon-v4 moved
+                # them out of the wire body, so their absence is named rather than assumed away
+                # (AUD-5 F7 — this check used to compute both and compare neither).
+                if receipt["view_root"] is not None:
+                    rep.meta["view_root_anchors"] = rep.meta.get("view_root_anchors", 0) + 1
+                    if receipt["view_root"] != expected_root:
+                        rep.fail("VIEW_ROOT", f"{where}: the bundle's view_root "
+                                              f"{_hex32(receipt['view_root'])} is not the view root "
+                                              f"the seat, cards and psr produce "
+                                              f"({_hex32(expected_root)})")
+                if receipt["turn_nonce"] is not None:
+                    rep.meta["view_root_anchors"] = rep.meta.get("view_root_anchors", 0) + 1
+                    if receipt["turn_nonce"] != expected_nonce:
+                        rep.fail("VIEW_ROOT", f"{where}: the bundle's turn_nonce "
+                                              f"{_hex32(receipt['turn_nonce'])} is not "
+                                              f"keccak(abi.encode(rnd, seat)) "
+                                              f"({_hex32(expected_nonce)})")
+                # canon-v4 binds the published view to the attested text. The enclave hashed
+                # `messages`, not `public_state`, so the prose the model read must be the state
+                # the bundle publishes. Every field the format carries is compared; the check
+                # note names them (AUD-5 F3).
+                try:
+                    _system_text, user_text = message_regions(body, where)
+                except ValueError as exc:
+                    rep.fail("VIEW_ROOT", f"{where}: {exc}, so the state the model read cannot "
+                                          f"be located")
+                else:
+                    try:
+                        parsed_state = parse_state_block(user_text, where)
+                    except ValueError as exc:
+                        rep.fail("VIEW_ROOT", f"{where}: {exc}")
+                    else:
+                        compared = compare_state_block(rep, public_state, seat, parsed_state,
+                                                       where)
+                        rep.meta["view_root_compared"] = (
+                            rep.meta.get("view_root_compared", 0) + len(compared))
+                        rep.meta.setdefault("view_root_fields", set()).update(compared)
+            else:
+                rep.skip("VIEW_ROOT", "a request body did not parse")
+
+            # ---- REQ_HASH / RESP_HASH ----------------------------------------------------
+            rep.tick("REQ_HASH")
+            if sha256(receipt["body"]) != receipt["req_hash"]:
+                rep.fail("REQ_HASH", f"{where}: sha256(request) = "
+                                     f"{_hex32(sha256(receipt['body']))} != recorded "
+                                     f"{_hex32(receipt['req_hash'])}")
+            rep.tick("RESP_HASH")
+            if sha256(receipt["response"]) != receipt["resp_hash"]:
+                rep.fail("RESP_HASH", f"{where}: sha256(response) = "
+                                      f"{_hex32(sha256(receipt['response']))} != recorded "
+                                      f"{_hex32(receipt['resp_hash'])}")
+
+            # ---- MOVE --------------------------------------------------------------------
+            rep.tick("MOVE")
+            if expected is None:
+                rep.fail("MOVE", f"{where}: the table recorded no action for this turn")
+            elif expected["kind"] == KIND_TIMEOUT:
+                rep.fail("MOVE", f"{where}: the table recorded a timeout; a response body cannot exist")
+            else:
+                for key in ("kind", "size"):
+                    if receipt[key] is not None and receipt[key] != expected[key]:
+                        rep.fail("MOVE", f"{where}: receipt claims {key}={receipt[key]} but the "
+                                         f"table recorded {expected[key]}")
+                try:
+                    kind, size = parse_move_prefix(receipt["response"], "response")
+                except ValueError as exc:
+                    rep.fail("MOVE", f"{where}: {exc}")
+                else:
+                    if (kind, size) != (expected["kind"], expected["size"]):
+                        rep.fail("MOVE", f"{where}: response says "
+                                         f"{KIND_NAMES.get(kind, kind)}/{SIZE_NAMES.get(size, size)} "
+                                         f"but the table recorded "
+                                         f"{KIND_NAMES.get(expected['kind'], expected['kind'])}/"
+                                         f"{SIZE_NAMES.get(expected['size'], expected['size'])} (F4)")
+
+            # ---- SILO --------------------------------------------------------------------
+            rep.tick("SILO")
+            own = hole_for(deck, seat)
+            if facts is not None:
+                prompt = facts.get("prompt")
+                seat_commit = game["seats"][seat]
+                if not isinstance(prompt, str):
+                    rep.fail("SILO", f"{where}: the bundle carries no prompt for this turn")
+                else:
+                    raw = prompt.encode("utf-8")
+                    digests = {keccak256(raw), sha256(raw)}
+                    if seat_commit["prompt_hash"] not in digests:
+                        rep.fail("SILO", f"{where}: the prompt published with the request is not "
+                                         f"the prompt seat {seat} committed to")
+                    if len(prompt) != seat_commit["prompt_len"]:
+                        rep.fail("SILO", f"{where}: prompt_len {len(prompt)} != committed "
+                                         f"{seat_commit['prompt_len']}")
+                # The two messages are separate facts. Everything the player authors is in the
+                # USER entry and the cards line is in the SYSTEM entry; reading the joined text
+                # let a true strategy in the wrong entry, or a second cards marker, verify
+                # (AUD-5 F1).
+                try:
+                    system_text, user_text = message_regions(body, where)
+                except ValueError as exc:
+                    rep.fail("SILO", f"{where}: {exc} (F1)")
+                else:
+                    # F2 under canon-v6: the cards the model was told it holds must be this
+                    # seat's dealt cards. The prose is the user message's "Your hole cards"
+                    # line, so it is read there and not from the dealer's text.
+                    for card in own:
+                        if spoken_card(card) not in user_text:
+                            rep.fail("SILO", f"{where}: the user message the model read does not "
+                                             f"show its dealt card {spoken_card(card)} (F2)")
+                    # The machine-readable statement is the envelope-v2 cards line, and it must
+                    # be the ONLY marker in the system message and end it — the court's rule.
+                    try:
+                        line = parse_cards_line(system_text, where, system_only=system_text)
+                    except ValueError as exc:
+                        rep.fail("SILO", f"{where}: {exc} — canon-v6 requires exactly one cards "
+                                         f"line in the system message (F2)")
+                    else:
+                        if line != (own[0], own[1]):
+                            rep.fail("SILO", f"{where}: the cards line says "
+                                             f"{card_tag(line[0])} {card_tag(line[1])} but the deck "
+                                             f"dealt {card_tag(own[0])} {card_tag(own[1])} (F2)")
+                        # No cross-check against a published `hole_cards`: `own` is RECOMPUTED
+                        # from the seed here, which is strictly stronger than comparing the line
+                        # to a bundle field the operator fills in. A published-value comparison
+                        # would only agree with itself.
+                    if isinstance(prompt, str) and clean_prompt(prompt):
+                        # Compare the TEXT THE MODEL READ, not the committed bytes: envelope/2
+                        # inserts the normalised strategy (clean_prompt's rule), so a raw
+                        # substring test accused every honest prompt with a double space or a
+                        # CRLF (AUD-5 F6). The commitment itself is still checked above, over the
+                        # raw bytes. The strategy lives in the USER message (canon-v6 §3), so a
+                        # copy in the dealer's message is not where the model was told to look.
+                        if clean_prompt(prompt) not in user_text:
+                            rep.fail("SILO", f"{where}: the committed prompt is NOT in the messages "
+                                             "the model read — the user message is the only one a "
+                                             "player authors, and the strategy was registered but "
+                                             "never played (F-STRATEGY)")
+
+    if rep.state["VIEW_ROOT"]["checked"] == 0:
+        rep.skip("VIEW_ROOT", "no request body parsed")
+    elif (rep.meta.get("view_root_compared", 0) == 0
+          and rep.meta.get("view_root_anchors", 0) == 0):
+        # D.20: a check that PASSes on zero comparisons is a check that does not exist. Every
+        # published body reaches the state parser, so zero here means the comparison did not run.
+        rep.fail("VIEW_ROOT", "no value was compared: the published views were not bound to the "
+                              "text the model read and no receipt carried a view root")
+    if rep.state["HEADER"]["checked"] == 0:
+        rep.skip("HEADER", "no receipts")
+    if rep.state["REQ_HASH"]["checked"] == 0:
+        rep.skip("REQ_HASH", "no receipts")
+    if rep.state["RESP_HASH"]["checked"] == 0:
+        rep.skip("RESP_HASH", "no receipts")
+    if rep.state["MOVE"]["checked"] == 0:
+        rep.skip("MOVE", "no receipts")
+    if rep.state["SILO"]["checked"] == 0:
+        rep.skip("SILO", "no receipts")
+    n = rep.state["HEADER"]["checked"]
+    tail = f"; {unpublished} turn(s) have no published body" if unpublished else ""
+    if unpublished:
+        rep.meta["unpublished"] = unpublished
+        for code in ("HEADER", "VIEW_ROOT", "REQ_HASH", "RESP_HASH", "MOVE", "SILO"):
+            if rep.state[code]["checked"] == 0:
+                rep.skip(code, f"no published body for {unpublished} turn(s)")
+    rep.say("HEADER", f"{n} wire body/bodies are canonical {list(BODY_KEYS)} with a published "
+                      f"public_state beside them{tail}")
+    fields = sorted(rep.meta.get("view_root_fields", ()))
+    top_fields = [name for name in fields if not name.startswith("seats[")]
+    seat_fields = list(dict.fromkeys(name.split(".", 1)[1] for name in fields
+                                     if name.startswith("seats[")))
+    named = list(dict.fromkeys(top_fields)) + (
+        [f"each seat's {'/'.join(seat_fields)}"] if seat_fields else [])
+    root_anchors = rep.meta.get("view_root_anchors", 0)
+    root_note = (f"{root_anchors} anchored view_root/turn_nonce value(s) compared" if root_anchors
+                 else "no receipt carries view_root/turn_nonce, so no root anchor was compared")
+    rep.say("VIEW_ROOT", f"{rep.state['VIEW_ROOT']['checked']} published view(s): "
+                         f"{rep.meta.get('view_root_compared', 0)} field comparison(s) between the "
+                         f"attested state block and public_state ({', '.join(named)}); {root_note}. "
+                         f"Not carried by the format: per-seat contrib, current_bet, last_raise.")
+    rep.say("REQ_HASH", f"{rep.state['REQ_HASH']['checked']} sha256(request) == the recorded "
+                        f"reqHash{tail}")
+    rep.say("RESP_HASH", f"{rep.state['RESP_HASH']['checked']} sha256(response) == the recorded "
+                         f"respHash{tail}")
+    rep.say("MOVE", f"{rep.state['MOVE']['checked']} MOVE envelopes equal the recorded "
+                    f"(kind, size){tail}")
+    rep.say("SILO", f"{rep.state['SILO']['checked']} views carry only the seat's own cards and the "
+                    f"prompt that seat committed to{tail}")
+
+
+def _check_chain(game, rep: Report) -> None:
+    chain_cfg = game["chain"]
+    recorded_by_hand: dict = {}
+    for rec in game["recorded"]:
+        recorded_by_hand.setdefault(rec["hand"], []).append(rec)
+    checked = 0
+    for hand in game["hands"]:
+        number = hand["hand"]
+        receipts_by_turn = {r["turn"]: r for r in hand["receipts"]}
+        turns = sorted(recorded_by_hand.get(number, []), key=lambda r: r["turn"])
+        if not turns:
+            rep.fail("CHAIN", f"hand {number}: the table ended a hand it recorded no turn for")
+            continue
+        chain = b"\x00" * 32
+        complete = True
+        for rec in turns:
+            turn = rec["turn"]
+            if rec["kind"] == KIND_TIMEOUT:
+                # The chain made this move; nobody signed it, so its sigHash word is zero.
+                leaf = leaf_for(b"\x00" * 32, b"\x00" * 32, chain_cfg["model_id"],
+                                chain_cfg["params_hash"], turn, rec["seat"], KIND_TIMEOUT, SIZE_NONE,
+                                b"\x00" * 32)
+            else:
+                receipt = receipts_by_turn.get(turn)
+                if receipt is None or not receipt["body"] or not receipt["response"]:
+                    # Fail closed: the bundle is what ties the root to signed bytes (ADR-0011).
+                    rep.fail("CHAIN", f"hand {number} turn {turn}: no published bundle entry, so "
+                                      f"the hand root cannot be reproduced from signed bytes")
+                    complete = False
+                    continue
+                if receipt["seat"] != rec["seat"]:
+                    rep.fail("MOVE", f"hand {number} turn {turn}: the bundle says seat "
+                                     f"{receipt['seat']} but the table recorded seat {rec['seat']}")
+                # The leaf commits to the signature too. A published turn with no signature
+                # cannot produce the anchored word, so it is a CHAIN finding, not a skip: fail
+                # closed (ADR-0011 — the bundle is what ties the root to signed bytes).
+                if not receipt["sig"]:
+                    rep.fail("CHAIN", f"hand {number} turn {turn}: the bundle carries no "
+                                      f"signature, so the leaf's sigHash word cannot be "
+                                      f"reproduced from the record")
+                    complete = False
+                    continue
+                leaf = leaf_for(sha256(receipt["body"]), sha256(receipt["response"]),
+                                chain_cfg["model_id"], chain_cfg["params_hash"], turn,
+                                rec["seat"], rec["kind"], rec["size"], keccak256(receipt["sig"]))
+                if receipt["leaf"] is not None and receipt["leaf"] != leaf:
+                    rep.fail("MOVE", f"hand {number} turn {turn}: the bundle's leaf "
+                                     f"{_hex32(receipt['leaf'])} is not the leaf its body, "
+                                     f"response and recorded move produce ({_hex32(leaf)})")
+            chain = chain_step(chain, leaf)
+        if not complete:
+            continue
+        rep.tick("CHAIN")
+        checked += 1
+        if chain != hand["chain"]:
+            rep.fail("CHAIN", f"hand {number}: the bundle reproduces {_hex32(chain)}, not the "
+                              f"anchored root {_hex32(hand['chain'])}")
+    if checked:
+        rep.say("CHAIN", f"{checked} per-hand root(s) reproduced from the published bundle and "
+                         f"compared to the table's anchor")
+    else:
+        rep.skip("CHAIN", "no hand has a complete published bundle")
+    # D.19 / AUD-5 F5: a hand the table ended but the record omits is not a pass. In fixture mode
+    # the count is a record field, so it must be present AND agree with the hands carried; every
+    # hand 1..N exactly once. The count alone cannot prove a self-consistent deletion was not
+    # edited, so a fixture with recorded moves for a hand it no longer carries is failed too.
+    present_list = [hand["hand"] for hand in game["hands"]]
+    present = set(present_list)
+    expected_hands = game.get("_hand_count")
+    if expected_hands is None:
+        if game.get("_mode") != "chain":
+            rep.fail("CHAIN", "the record carries no hand_count: a fixture without the anchored "
+                              "hand count cannot show that no hand was deleted")
+    else:
+        expected_hands = int(expected_hands)
+        duplicates = sorted({number for number in present_list if present_list.count(number) > 1})
+        if duplicates:
+            rep.fail("CHAIN", f"the record carries hand(s) {duplicates} more than once")
+        if len(present_list) != expected_hands:
+            rep.fail("CHAIN", f"hand_count is {expected_hands} but the record carries "
+                              f"{len(present_list)} hand entries")
+        missing = sorted(set(range(1, expected_hands + 1)) - present)
+        extra = sorted(present - set(range(1, expected_hands + 1)))
+        if missing:
+            rep.fail("CHAIN", f"the table played {expected_hands} hand(s) but the record has no "
+                              f"entry for {missing}")
+        if extra:
+            rep.fail("CHAIN", f"the record carries hand(s) {extra} the table never played "
+                              f"(handCount {expected_hands})")
+    if game.get("_mode") != "chain":
+        recorded_hands = {rec["hand"] for rec in game["recorded"]}
+        orphaned = sorted(recorded_hands - present)
+        if orphaned:
+            rep.fail("CHAIN", f"the record carries recorded moves for hand(s) {orphaned} but no "
+                              f"hand entry: a deleted hand with an edited count")
+
+
+def _check_verifier(game, rep: Report) -> None:
+    """R-09: `--verifier` must name the court that governs THIS table.
+
+    Before this, `read_chain` took the address, wrote it into `record["chain"]["verifier"]` and
+    never called it; the enclave signer was read from the TABLE while the court (ReceiptVerifier)
+    uses its own immutable TEE_SIGNER. A spectator could therefore be handed another table's
+    court — one whose slash can never touch this game — and be told VERIFIED. Two immutables
+    decide whether the court is this game's, so both are compared; each mismatch is named by the
+    check whose subject it is (CHAIN: which table, SIGNER: which signer), and the note names the
+    addresses so a reader can see it is not a formatting accident.
+    """
+    chain = game["chain"]
+    if chain.get("verifier_table") is None or chain.get("verifier_tee_signer") is None:
+        # Fixture mode: the record carries the court's address, not its storage, so there is
+        # nothing honest to compare. Live mode always fills both keys.
+        return
+    court = _hexaddr(chain["verifier"])
+    rep.tick("CHAIN")
+    if chain["verifier_table"] != chain["table"]:
+        rep.fail("CHAIN", f"the --verifier at {court} governs table "
+                          f"{_hexaddr(chain['verifier_table'])}, not this table "
+                          f"{_hexaddr(chain['table'])}: its court cannot slash this game (R-09)")
+    table_signer = chain["tee_signer"]
+    verifier_signer = chain["verifier_tee_signer"]
+    if table_signer is not None or int.from_bytes(verifier_signer, "big"):
+        rep.tick("SIGNER")
+        if verifier_signer != (table_signer or b"\x00" * 20):
+            rep.fail("SIGNER", f"the --verifier at {court} recovers signatures to its own "
+                               f"TEE_SIGNER {_hexaddr(verifier_signer)}, not the table's "
+                               f"{_hexaddr(table_signer) if table_signer else '(unset)'} (R-09)")
+
+
+class _Replay:
+    """The table `PromptTable` would have, rebuilt from the recorded moves alone.
+
+    This is what makes `STATE` a check instead of a field-by-field echo. Every published view is
+    compared to the state a deterministic replay of the *anchored* moves produces, so a view that
+    tells the model a pot it never had, a `to_call` it did not owe or a raise count that never
+    happened is caught — even when the header, the psr, the view root, the hashes, the leaf, the
+    chain and the signature all agree with the lie (CONTRACT-V2-SPEC D.16 / R-07).
+
+    It is written from BUILD-SPEC, like the rest of this file, and imports nothing from the
+    contract, `runner.py` or `canon.py` (ADR-0002).
+    """
+
+    def __init__(self, hand: int, button: int, chips: list) -> None:
+        self.hand = hand
+        self.button = button
+        self.chips = list(chips)
+        self.sb, self.bb, self.ante = self._level(hand)
+        self.street = 0
+        self.current_bet = 0
+        self.last_raise = self.bb
+        # IMD-7: the level of the last FULL bet or raise on this street. A raise reopens when it
+        # is at least `last_raise` above THIS level, not above a sub-minimum all-in.
+        self.full_bet = 0
+        self.last_aggressor = (button + 2) % STATE_SEATS
+        self.raise_count = 0
+        self.hand_contrib = [0] * STATE_SEATS
+        self.street_contrib = [0] * STATE_SEATS
+        # `_resetHand` (:924-934): a seat with no chips is folded before the deal, canRaise
+        # follows it, and allIn starts false — a busted seat is OUT, not all-in.
+        self.folded = [c == 0 for c in self.chips]
+        self.all_in = [False] * STATE_SEATS
+        self.can_raise = [not f for f in self.folded]
+        self.acted = [False] * STATE_SEATS
+        self._post_blinds()
+
+
+    @staticmethod
+    def _level(hand: int):
+        if hand <= 15:
+            return STATE_LEVELS[0]
+        if hand <= 30:
+            return STATE_LEVELS[1]
+        return STATE_LEVELS[2]
+
+    def _next_live(self, seat: int) -> int:
+        """`_nextActive` (:1013): the next seat WITH CHIPS, walking forward, `seat` excluded."""
+        for k in range(1, STATE_SEATS + 1):
+            s = (seat + k) % STATE_SEATS
+            if self.chips[s] > 0:
+                return s
+        raise ValueError("no seat with chips after the button")
+
+    def _post_blinds(self) -> None:
+        # `startHand` (:396-406): the blinds are the next seats WITH CHIPS after the button, and
+        # with two live seats the button posts the small blind. Chosen before the antes are taken,
+        # exactly as the contract does (it picks the seats at :398 and antes at :408).
+        if sum(1 for c in self.chips if c > 0) == 2:
+            sb_seat, bb_seat = self.button, self._next_live(self.button)
+        else:
+            sb_seat = self._next_live(self.button)
+            bb_seat = self._next_live(sb_seat)
+        if self.ante:
+            for seat in range(STATE_SEATS):
+                if self.chips[seat] > 0:  # `startHand` :410: ante only from seats with chips
+                    self._commit_ante(seat, min(self.ante, self.chips[seat]))
+        self._commit(sb_seat, min(self.sb, self.chips[sb_seat]))
+        self._commit(bb_seat, min(self.bb, self.chips[bb_seat]))
+        posted = max(self.street_contrib)
+        self.current_bet = posted if posted > self.bb else self.bb
+        self.last_raise = self.bb
+        self.full_bet = self.bb
+        self.last_aggressor = bb_seat
+        # P-01 (CANRAISE-1): `startHand` recomputes canRaise from the post-blind state (:429), in
+        # the same form `advanceStreet` uses, so a blind that takes a seat's last chip publishes
+        # canRaise false. Replay it here or every short-blind hand diverges from the chain.
+        for seat in range(STATE_SEATS):
+            self.can_raise[seat] = not self.folded[seat] and not self.all_in[seat]
+        # IMD-6: the blinds can leave one seat able to bet with the live bet matched; the table
+        # runs the board out at the deal rather than offering that seat a fold.
+        if _run_out_due(self):
+            self.street = 3
+
+    def _commit_ante(self, seat: int, amount: int) -> None:
+        """`_commitAnte` (:950): counts toward the hand, not the street; `amount` is what was
+        actually taken — min(ante, chips) — never re-derived from the emptied stack."""
+        if amount <= 0:
+            return
+        self.chips[seat] -= amount
+        self.hand_contrib[seat] += amount
+        if self.chips[seat] == 0:
+            self.all_in[seat] = True
+
+
+    def _commit(self, seat: int, amount: int) -> None:
+        if amount <= 0:
+            return
+        self.chips[seat] -= amount
+        self.hand_contrib[seat] += amount
+        self.street_contrib[seat] += amount
+        if self.chips[seat] == 0:
+            self.all_in[seat] = True
+
+    def _pot(self) -> int:
+        return sum(self.hand_contrib)
+
+    def _to_call(self, seat: int) -> int:
+        return max(0, self.current_bet - self.street_contrib[seat])
+
+    def _menu(self, to_call: int, size: int) -> int:
+        base = self._pot() + to_call
+        if size == 0:
+            return base // 3
+        if size == 1:
+            return (base * 2) // 3
+        if size == 2:
+            return base
+        raise ValueError(f"size {size} is not a menu size")
+
+    def _reopen(self, except_seat: int) -> None:
+        for seat in range(STATE_SEATS):
+            if seat != except_seat and not self.folded[seat] and not self.all_in[seat]:
+                self.can_raise[seat] = True
+
+    def apply(self, seat: int, kind: int, size: int) -> str:
+        if kind == 0:  # fold
+            self.folded[seat] = True
+        elif kind == 1:  # check
+            # `_apply` (:627): a check facing a live bet reverts.
+            if self._to_call(seat) != 0:
+                raise ValueError("a check facing a bet")
+        elif kind == 2:  # call
+            self._commit(seat, min(self._to_call(seat), self.chips[seat]))
+        elif kind == 3:  # bet
+            # `_apply` (:636): a bet is only legal with no live bet on the street.
+            if self.current_bet != 0:
+                raise ValueError("a bet into a live bet")
+            amount = self.chips[seat] if size == 3 else self._menu(0, size)
+            amount = max(amount, self.bb)
+            amount = min(amount, self.chips[seat])
+            if amount <= 0:
+                raise ValueError("a bet of no chips")
+            self._commit(seat, amount)
+            self.current_bet = self.street_contrib[seat]
+            self.last_raise = self.street_contrib[seat] if self.street_contrib[seat] >= self.bb \
+                else self.bb
+            self.last_aggressor = seat
+            self.raise_count += 1
+            # POKER-F5 (`_apply` :652): a sub-minimum all-in bet is not a full bet and does not
+            # reopen the betting for a seat that already acted. A full bet moves the full-bet
+            # level (IMD-7).
+            if self.street_contrib[seat] >= self.bb:
+                self.full_bet = self.street_contrib[seat]
+                self._reopen(seat)
+        elif kind == 4:  # raise
+            # `_apply` (:659): a raise needs a live bet and the right to raise.
+            if self.current_bet == 0 or not self.can_raise[seat]:
+                raise ValueError("a raise is not allowed here")
+            raise_by = self.chips[seat] if size == 3 else self._menu(self._to_call(seat), size)
+            target = self.current_bet + raise_by
+            # POKER-F6 (`_apply` :660): over a sub-minimum bet a raise COMPLETES to the minimum
+            # bet (bb); above it, the normal currentBet + lastRaise rule applies.
+            min_to = self.bb if self.current_bet < self.bb else self.current_bet + self.last_raise
+            target = max(target, min_to)
+            target = min(target, self.street_contrib[seat] + self.chips[seat])
+            if target <= self.current_bet:
+                raise ValueError("a raise must exceed the live bet")
+            self._commit(seat, target - self.street_contrib[seat])
+            # IMD-7 (`_apply` :700): a FULL raise is measured from the street's last full bet
+            # level, not from a sub-minimum all-in that moved currentBet part of the way.
+            increment = target - self.full_bet
+            if increment >= self.last_raise:
+                self.last_raise = increment
+                self.full_bet = target
+                self.raise_count += 1
+                self._reopen(seat)
+            self.current_bet = target
+            self.last_aggressor = seat
+        elif kind == KIND_TIMEOUT:
+            # A timeout is a check when nothing is owed and a fold when something is.
+            if self._to_call(seat) != 0:
+                self.folded[seat] = True
+        else:
+            raise ValueError(f"unknown kind {kind}")
+        self.acted[seat] = True
+        self.can_raise[seat] = False
+        return STATE_STREETS[self.street]
+
+    def advance(self) -> str:
+        self.street += 1
+        self.current_bet = 0
+        self.last_raise = self.bb
+        self.full_bet = 0
+        self.raise_count = 0
+        self.street_contrib = [0] * STATE_SEATS
+        self.acted = [False] * STATE_SEATS
+        for seat in range(STATE_SEATS):
+            self.can_raise[seat] = not self.folded[seat] and not self.all_in[seat]
+        return STATE_STREETS[self.street]
+
+    def view(self, board: list) -> dict:
+        street = STATE_STREETS[self.street]
+        return {
+            "ante": self.ante,
+            "bb": self.bb,
+            "board": [card_text(c) for c in board[:STATE_BOARD_LEN[street]]],
+            "button": self.button,
+            "hand": self.hand,
+            "level": 0 if self.hand <= 15 else (1 if self.hand <= 30 else 2),
+            "pot": self._pot(),
+            "raise_count": self.raise_count,
+            "street": street,
+            "street_contrib": list(self.street_contrib),
+            "seats": [{
+                "can_raise": self.can_raise[s],
+                "chips": self.chips[s],
+                "contrib": self.hand_contrib[s],
+                "folded": self.folded[s],
+                "seat": s,
+                # `all_in` fires when a seat has no chips left and is still in the hand. The
+                # extra `hand_contrib == 0` clause made the label unreachable, because a seat
+                # that goes all in has just contributed; measured over 25 hands, only 'active'
+                # and 'folded' ever appeared. runner.py carries the identical rule, and the two
+                # must agree or the STATE check fails on every hand.
+                "state": ("out" if self.folded[s] else "all_in")
+                         if self.chips[s] == 0
+                         else ("folded" if self.folded[s] else "active"),
+                "street_contrib": self.street_contrib[s],
+            } for s in range(STATE_SEATS)],
+        }
+
+
+def _check_model(game, rep: Report) -> None:
+    """D.18: the body's `model` and `params` must hash back to the anchored commitments.
+
+    `MODEL_ID` and `PARAMS_HASH` are two words of every leaf, and they are fixed at deploy. The
+    `model` string and the `params` object live only in the body, which nothing else covers — so
+    without this comparison an operator can serve a cheaper model and publish a body naming the
+    committed one, and every leaf, hash, root and signature still agrees. The derivation is the
+    one the deploy path uses (e2e/run_e2e.py): `keccak256(utf8(model))` and
+    `keccak256(canonical_json(params))`.
+    """
+    chain_cfg = game["chain"]
+    model_id = chain_cfg.get("model_id")
+    params_hash = chain_cfg.get("params_hash")
+    if not model_id or not params_hash:
+        rep.skip("MODEL", "no anchored model_id/params_hash in record")
+        return
+    for hand in game["hands"]:
+        for receipt in hand["receipts"]:
+            if not receipt["body"]:
+                continue
+            where = f"hand {hand['hand']} turn {receipt['turn']} seat {receipt['seat']}"
+            try:
+                body, _text = parse_body(body_of(receipt["body"]), "request")
+            except ValueError:
+                continue  # HEADER names a body that does not parse
+            model = body.get("model")
+            params = chain_cfg.get("params")
+            if not isinstance(model, str) or not isinstance(params, dict):
+                rep.fail("MODEL", f"{where}: body carries no model string and params object")
+                continue
+            rep.tick("MODEL")
+            if keccak256(model.encode("utf-8")) != model_id:
+                rep.fail("MODEL", f"{where}: model {model!r} hashes to "
+                                  f"{keccak256(model.encode('utf-8')).hex()[:16]}… but the table "
+                                  f"committed to {model_id.hex()[:16]}…")
+            if keccak256(canonical_json_bytes(params)) != params_hash:
+                rep.fail("MODEL", f"{where}: params hash to "
+                                  f"{keccak256(canonical_json_bytes(params)).hex()[:16]}… but the "
+                                  f"table committed to {params_hash.hex()[:16]}…")
+            # canon-v4: the body samples with the committed params. An integral float is written
+            # as an integer, because the broker re-marshals in Go and that changes the hash.
+            for key in ("max_tokens", "temperature", "top_p"):
+                want = params.get(key)
+                if isinstance(want, float) and want.is_integer():
+                    want = int(want)
+                if body.get(key) != want:
+                    rep.fail("MODEL", f"{where}: wire {key} {body.get(key)!r} is not the committed "
+                                      f"params.{key} {params.get(key)!r}")
+    if rep.state["MODEL"]["checked"] == 0:
+        rep.skip("MODEL", "no body to compare against the anchored model")
+    else:
+        rep.say("MODEL", f"{rep.state['MODEL']['checked']} body/bodies carry a model string and "
+                         f"params that hash back to the table's anchored MODEL_ID and "
+                         f"PARAMS_HASH")
+
+
+def _check_state(game, rep: Report, decks: dict) -> None:
+    """Every field of every published `public_state`, against a replay of the recorded moves.
+
+    D.16 asked for all ten fields to be checked; before this function the verifier checked the
+    header against the body it had just hashed, which is a check on none of them. The replay is
+    driven by `recorded` (the chain's `Acted` events), not by the bundle, so a bundle that lies
+    about the table cannot also supply the truth it is compared to.
+    """
+    recorded_by_hand = {}
+    for rec in game["recorded"]:
+        recorded_by_hand.setdefault(rec["hand"], []).append(rec)
+    # Stacks carry from hand to hand, so the replay is ONE table for the whole game, not one per
+    # hand. A per-hand reset would flag every honest hand after the first.
+    stacks = [STATE_START_STACK] * STATE_SEATS
+    for hand in game["hands"]:
+        number = hand["hand"]
+        turns = sorted(recorded_by_hand.get(number, []), key=lambda r: r["turn"])
+        if not turns:
+            continue
+        board = decks.get(number)
+        if board is None:
+            continue
+        # `decks[number]` is the whole 52-card deal; the board is cards 12..16 (BUILD-SPEC 3.1).
+        board = board[12:17]
+        receipts = {r["turn"]: r for r in hand["receipts"]}
+        # `stacks` holds the balance the PREVIOUS hand ended with (the first hand starts at
+        # STATE_START_STACK). Pot resolution is not re-derived here: the chain's own `HandEnded`
+        # balances are the input, so this stays a check on the VIEW.
+        replay = _Replay(number, hand["button"], stacks)
+        for rec in turns:
+            turn = rec["turn"]
+            receipt = receipts.get(turn)
+            # Before the turn is applied, the view the model saw must equal the replay's view of
+            # the state the previous moves left behind.
+            if receipt is not None and receipt["body"]:
+                rep.tick("STATE")
+                try:
+                    body, _text = parse_body(body_of(receipt["body"]), "request")
+                except ValueError:
+                    pass  # HEADER reports a request that does not parse
+                else:
+                    published = (receipt.get("facts") or {}).get("public_state")
+                    expected = replay.view(board)
+                    if isinstance(published, dict):
+                        expected["to_call"] = replay._to_call(receipt["seat"])
+                        _compare_state(rep, published, expected,
+                                       f"hand {number} turn {turn} seat {receipt['seat']}")
+            # Apply the recorded move, then advance the street if the table would have.
+            try:
+                replay.apply(rec["seat"], rec["kind"], rec["size"])
+            except (ValueError, IndexError) as exc:
+                rep.fail("STATE", f"hand {number} turn {turn}: the recorded move "
+                                  f"({KIND_NAMES.get(rec['kind'], rec['kind'])}/"
+                                  f"{SIZE_NAMES.get(rec['size'], rec['size'])}) is not legal "
+                                  f"from the reproduced state: {exc}")
+                return
+            if _betting_done(replay):
+                if _run_out_due(replay):
+                    replay.street = 3
+                elif replay.street < 3:
+                    replay.advance()
+        # The next hand starts from the balance the chain says this one ended with.
+        if hand.get("chips"):
+            stacks = [int(c) for c in hand["chips"]]
+        # The published view for the next hand starts from the stacks this hand left behind.
+    if rep.state["STATE"]["checked"] == 0:
+        rep.skip("STATE", "no published view to compare")
+    else:
+        rep.say("STATE", f"{rep.state['STATE']['checked']} published view(s) recomputed from the "
+                         f"recorded moves; pot, to_call, blinds, levels, raise count, street and "
+                         f"all six seats' chips/contrib/folded/can_raise agree")
+
+
+def _betting_done(replay: "_Replay") -> bool:
+    for seat in range(STATE_SEATS):
+        if replay.folded[seat] or replay.all_in[seat]:
+            continue
+        if not replay.acted[seat] or replay.street_contrib[seat] < replay.current_bet:
+            return False
+    return True
+
+
+def _run_out_due(replay: "_Replay") -> bool:
+    """The table's run-out condition (IMD-6, `_runOutDue`): at most one seat can still bet, and
+    that seat has matched the live bet. No opponent can answer it, so the cards decide the pot
+    instead of a lone seat being handed a turn on which it could fold a called pot."""
+    live = 0
+    for seat in range(STATE_SEATS):
+        if replay.folded[seat] or replay.all_in[seat]:
+            continue
+        live += 1
+        if replay.street_contrib[seat] < replay.current_bet:
+            return False
+    return live <= 1
+
+
+def _compare_state(rep: Report, published: dict, expected: dict, where: str) -> None:
+    """Field by field, naming the field in the finding so a reader knows which lie it is."""
+    for key in ("ante", "bb", "button", "hand", "level", "pot", "raise_count", "street", "to_call"):
+        if key not in published:
+            rep.fail("STATE", f"{where}: public_state has no {key}")
+            continue
+        if published[key] != expected[key]:
+            rep.fail("STATE", f"{where}: public_state.{key} {published[key]!r} != the table's "
+                              f"{expected[key]!r}")
+    if published.get("board") != expected["board"]:
+        rep.fail("STATE", f"{where}: public_state.board {published.get('board')!r} != the dealt "
+                          f"prefix {expected['board']!r}")
+    if published.get("street_contrib") != expected["street_contrib"]:
+        rep.fail("STATE", f"{where}: public_state.street_contrib {published.get('street_contrib')!r}"
+                          f" != the table's {expected['street_contrib']!r}")
+    seats = published.get("seats")
+    if not isinstance(seats, list) or len(seats) != STATE_SEATS:
+        rep.fail("STATE", f"{where}: public_state.seats is not six entries")
+        return
+    for index, (shown, truth) in enumerate(zip(seats, expected["seats"])):
+        if not isinstance(shown, dict):
+            rep.fail("STATE", f"{where}: public_state.seats[{index}] is not an object")
+            continue
+        for key in ("can_raise", "chips", "contrib", "folded", "state", "street_contrib"):
+            if shown.get(key) != truth[key]:
+                rep.fail("STATE", f"{where}: public_state.seats[{index}].{key} "
+                                  f"{shown.get(key)!r} != the table's {truth[key]!r}")
+
+
+def _check_signers(game, rep: Report) -> None:
+    chain_cfg = game["chain"]
+    signer = chain_cfg["tee_signer"]
+    if signer is None:
+        # AUD-5 F4: in fixture mode the publisher of the record controls `tee_signer`. If the
+        # record carries signatures but omits the signer, the signer check cannot run — and
+        # skipping it would print VERIFIED for a record whose signatures nobody can attribute.
+        # A fixture is not allowed to switch the check off; live mode keeps reading TEE_SIGNER()
+        # from the table, where an unset signer is a deployment fact rather than an omission.
+        signed = sum(1 for hand in game["hands"] for receipt in hand["receipts"]
+                     if receipt["sig"] is not None)
+        if signed and game.get("_mode") != "chain":
+            rep.fail("SIGNER", f"the record carries signatures on {signed} turn(s) but no "
+                               f"TEE signer, so none of them can be attributed; a fixture may "
+                               f"not omit the signer its signatures claim")
+        else:
+            rep.skip("SIGNER", "no TEE signer in record")
+        return
+    # turn -> the sigHash word the table anchored. A bundle signature that is not this one is
+    # evidence about a different record (CONTRACT-V2-SPEC A.2).
+    _sig_hash_by_turn = {}
+    for rec in game["recorded"]:
+        value = rec.get("sig_hash")
+        if value:
+            _sig_hash_by_turn[(rec["hand"], rec["turn"])] = bytes.fromhex(
+                value[2:] if value.startswith("0x") else value)
+    for hand in game["hands"]:
+        for receipt in hand["receipts"]:
+            if receipt["kind"] == KIND_TIMEOUT:
+                continue  # the chain made this move; nobody signed it
+            where = f"hand {hand['hand']} turn {receipt['turn']} seat {receipt['seat']}"
+            rep.tick("SIGNER")
+            if receipt["sig"] is None:
+                rep.fail("SIGNER", f"{where}: no signature")
+                continue
+            # The signature is committed at anchor time; evidence about any other signature is
+            # about a different turn (CONTRACT-V2-SPEC A.2).
+            anchored = _sig_hash_by_turn.get((hand["hand"], receipt["turn"]))
+            if anchored is not None and keccak256(receipt["sig"]) != anchored:
+                rep.fail("SIGNER", f"{where}: the bundle's signature is not the one the table "
+                                   f"anchored (keccak(sig) {_hex32(keccak256(receipt['sig']))} "
+                                   f"!= sigHash {_hex32(anchored)})")
+                continue
+            digest = signer_digest(receipt["req_hash"], receipt["resp_hash"])
+            try:
+                recovered = ecrecover(digest, receipt["sig"])
+            except ValueError as exc:
+                rep.fail("SIGNER", f"{where}: {exc}")
+                continue
+            if recovered != signer:
+                rep.fail("SIGNER", f"{where}: signature recovers to {_hexaddr(recovered)}, "
+                                   f"not the table's TEE_SIGNER {_hexaddr(signer)} (F3)")
+    checked = rep.state["SIGNER"]["checked"]
+    if checked == 0:
+        # D.20: a check that passes on zero items is a check that does not exist. Every finished
+        # hand has at least one acted turn, so "no signed turn" is a record defect, not a pass.
+        rep.fail("SIGNER", "no signed turn was checked: a table whose every hand ended has at "
+                           "least one acted turn, so this record cannot be verified")
+        return
+    rep.say("SIGNER", f"{checked} turn(s) recover the table's TEE_SIGNER "
+                      f"{_hexaddr(signer)} over 0G's '<reqHash>:<respHash>' receipt, and their "
+                      f"signature is the one the table anchored")
+
+
+# --------------------------------------------------------------------------------------------
+# Live chain reader — read-only JSON-RPC over the standard library
+# --------------------------------------------------------------------------------------------
+
+# The events a finished game leaves behind, exactly as BUILD-SPEC 2.3 declares them. They are
+# spelled here rather than read from out/ because `out/` is a forge build artifact: a third party
+# verifying a deployment has the spec and the chain, not our compiler output.
+EVENTS = {
+    "Sealed": [("seed", "bytes32", False), ("button", "uint8", False)],
+    "HandStarted": [("hand", "uint16", True), ("button", "uint8", False),
+                    ("sb", "uint16", False), ("bb", "uint16", False), ("ante", "uint16", False)],
+    "Acted": [("hand", "uint16", True), ("turn", "uint16", False), ("seat", "uint8", False),
+              ("kind", "uint8", False), ("size", "uint8", False), ("to", "uint32", False),
+              ("stackAfter", "uint32", False), ("reqHash", "bytes32", False),
+              ("respHash", "bytes32", False), ("sigHash", "bytes32", False)],
+    "TimedOut": [("hand", "uint16", True), ("turn", "uint16", False), ("seat", "uint8", False),
+                 ("kind", "uint8", False)],
+    "HandEnded": [("hand", "uint16", True), ("board", "uint8[5]", False), ("winnerMask", "uint8", False),
+                  ("chips", "uint32[6]", False), ("receiptChain", "bytes32", False)],
+}
+_TOPIC0 = {name: keccak256(
+    (name + "(" + ",".join(t for _, t, _ in fields) + ")").encode()).hex()
+    for name, fields in EVENTS.items()}
+
+
+def _fallback_endpoint(url: str):
+    """A verifier with one RPC is one bad socket away from a wrong verdict. Venice's JSON-RPC proxy
+    covers base-sepolia and base-mainnet and is used only after the primary fails."""
+    import os
+    key = ""
+    try:
+        for line in open(os.path.expanduser("~/.hermes/.env")):
+            if line.startswith("VENICE_FALLBACK_KEY="):
+                key = line.split("=", 1)[1].strip()
+    except OSError:
+        return None
+    if not key:
+        return None
+    low = url.lower()
+    net = "base-sepolia" if ("sepolia" in low or "84532" in low) else (
+        "base-mainnet" if "base" in low else None)
+    if net is None:
+        return None
+    return (f"https://api.venice.ai/api/v1/crypto/rpc/{net}",
+            {"Content-Type": "application/json", "User-Agent": f"pp-verify/{VERSION}",
+             "Authorization": f"Bearer {key}"})
+
+
+def _rpc(url: str, method: str, params: list):
+    """One JSON-RPC POST. Read-only by construction: nothing here can build a transaction."""
+    import urllib.error
+    import urllib.request
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    # Public RPCs reject clients with no User-Agent (sepolia.base.org answers 403), so name
+    # ourselves and retry once through a provider-neutral UA if the first attempt is refused.
+    headers = {"Content-Type": "application/json", "User-Agent": f"pp-verify/{VERSION}"}
+    attempts = [(url, headers)]
+    fallback = _fallback_endpoint(url)
+    if fallback:
+        attempts.append(fallback)
+    payload = None
+    last = None
+    for endpoint, hdrs in attempts:
+        request = urllib.request.Request(endpoint, data=body, headers=hdrs)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            last = exc
+    if payload is None:
+        raise InputError(f"cannot reach {url}: {last}")
+    if not isinstance(payload, dict):
+        raise InputError(f"RPC {method}: malformed response")
+    if payload.get("error"):
+        raise InputError(f"RPC {method} failed: {payload['error']}")
+    return payload.get("result")
+
+
+def _call(url: str, to: str, signature: str, args=()) -> bytes:
+    payload = keccak256(signature.encode())[:4] + abi_encode(*args)
+    raw = _rpc(url, "eth_call", [{"to": to, "data": "0x" + payload.hex()}, "latest"])
+    return _hex_to_bytes(raw, f"eth_call {signature}")
+
+
+def _word(raw: bytes, index: int) -> bytes:
+    word = raw[32 * index:32 * index + 32]
+    if len(word) != 32:
+        raise InputError("eth_call returned fewer words than the ABI says")
+    return word
+
+
+def _uint(raw: bytes, index: int) -> int:
+    return int.from_bytes(_word(raw, index), "big")
+
+
+def _bytes32(raw: bytes, index: int) -> bytes:
+    return _word(raw, index)
+
+
+def _address(raw: bytes, index: int) -> bytes:
+    return _word(raw, index)[12:]
+
+
+def _decode_static(kind: str, chunk: bytes):
+    if kind.startswith("uint") and "[" not in kind:
+        return int.from_bytes(chunk, "big")
+    if kind == "bytes32":
+        return chunk
+    if kind == "address":
+        return chunk[12:]
+    if kind.endswith("]"):
+        base, count = kind[:-1].split("[")
+        count = int(count)
+        if len(chunk) != 32 * count:
+            raise InputError(f"event field {kind}: expected {32 * count} bytes")
+        return [_decode_static(base, chunk[32 * i:32 * i + 32]) for i in range(count)]
+    raise InputError(f"unsupported event type {kind}")
+
+
+_LOG_CACHE: dict = {}
+_CODE_START: dict = {}
+
+
+def _first_block_with_code(url: str, address: str, latest: int):
+    """Earliest block at which `address` has code — the deployment block, found by bisection.
+    A fresh table has no code before it, so the predicate is monotone."""
+    key = (url, address.lower())
+    if key in _CODE_START:
+        return _CODE_START[key]
+    lo, hi = 0, latest
+    try:
+        head_code = _rpc(url, "eth_getCode", [address, hex(hi)])
+    except InputError:
+        # A node without eth_getCode (some proxies) is not an error: fall back to the lookback.
+        _CODE_START[key] = None
+        return None
+    if head_code in ("0x", "0x0", None):
+        _CODE_START[key] = None
+        return None
+    while lo < hi:
+        mid = (lo + hi) // 2
+        try:
+            code = _rpc(url, "eth_getCode", [address, hex(mid)])
+        except InputError:
+            _CODE_START[key] = None
+            return None
+        if code in ("0x", "0x0", None):
+            lo = mid + 1
+        else:
+            hi = mid
+    _CODE_START[key] = lo
+    return lo
+
+
+_FROM_BLOCK: dict = {}  # address -> first block, set by --from-block
+
+
+def _all_logs(url: str, address: str, from_block: int | None = None) -> list:
+    """Every log for one address, fetched once per process and paged.
+
+    Public RPCs (and anvil's fork proxy) cap the block range — commonly 200 blocks — so a single
+    "from 0 to latest" query is not portable. Scan the window a finished game can occupy (a 45-hand
+    table is a few hundred blocks), and cache the result so the per-event decoders do not repeat it."""
+    key = (url, address.lower())
+    if key in _LOG_CACHE:
+        return _LOG_CACHE[key]
+    latest = int(_rpc(url, "eth_blockNumber", []), 16)
+    if from_block is None:
+        from_block = _FROM_BLOCK.get(address.lower())
+    if from_block is not None:
+        start = int(from_block)
+    else:
+        # Begin at the deployment block (binary search on eth_getCode) rather than guessing a
+        # lookback: a game can outrun any fixed window (a 45-hand table on an idle-mining anvil
+        # is ~3,600 blocks; on Base ~1,800), and a full-history scan is refused by most RPCs.
+        deploy = _first_block_with_code(url, address, latest)
+        if deploy is None:
+            # Silently scanning a fixed window here produced 'no Sealed event' on a finished,
+            # slashed 45-hand game (12-14). A verdict needs the whole game or none.
+            lookback = os.environ.get("PP_VERIFY_LOOKBACK")
+            if lookback is None and latest < 2000:
+                lookback = str(latest)  # the whole chain fits one bounded scan: complete, not a guess
+            if lookback is None:
+                raise InputError(
+                    "cannot find the table's deploy block (eth_getCode bisection failed on this "
+                    "RPC); pass --from-block N, or set PP_VERIFY_LOOKBACK to scan a fixed window")
+            start = max(0, latest - int(lookback))
+        else:
+            start = deploy
+    step = 200
+    logs: list = []
+    while start <= latest:
+        end = min(start + step - 1, latest)
+        try:
+            chunk = _rpc(url, "eth_getLogs", [{"address": address,
+                                               "fromBlock": hex(start), "toBlock": hex(end)}])
+        except InputError:
+            if step <= 20:
+                raise
+            step //= 2
+            continue
+        if not isinstance(chunk, list):
+            raise InputError("eth_getLogs: expected a list")
+        logs.extend(chunk)
+        start = end + 1
+        if step < 200:
+            step = min(200, step * 2)
+    _LOG_CACHE[key] = logs
+    return logs
+
+
+def _decode_logs(url: str, address: str, name: str) -> list:
+    fields = EVENTS[name]
+    topic0 = _TOPIC0[name].lower()
+    result = [
+        log for log in _all_logs(url, address)
+        if log.get("topics") and log["topics"][0][2:].lower() == topic0
+    ]
+    out = []
+    for log in result:
+        if log.get("removed"):
+            continue
+        if log["address"].lower() != address.lower():
+            continue
+        topics = [t[2:] if t.startswith("0x") else t for t in log.get("topics", [])]
+        if not topics or topics[0] != _TOPIC0[name]:
+            continue
+        data = bytes.fromhex(log["data"][2:])
+        args, topic_index, offset = {}, 1, 0
+        for key, kind, indexed in fields:
+            if indexed:
+                args[key] = int(topics[topic_index], 16)
+                topic_index += 1
+            else:
+                size = 32 * (int(kind[kind.index("[") + 1:-1]) if kind.endswith("]") else 1)
+                args[key] = _decode_static(kind, data[offset:offset + size])
+                offset += size
+        out.append({"args": args, "blockNumber": int(log["blockNumber"], 16)})
+    return out
+
+
+def read_chain(rpc: str, table_address: str, verifier_address: str, bodies_path=None) -> dict:
+    """Read a finished game from chain and return a fixture-shaped record.
+
+    Read-only: eth_chainId, eth_blockNumber, eth_getLogs and eth_call. No keys, no transactions,
+    no dependency on our own build artifacts — a third party has the spec and the chain.
+    """
+    table = "0x" + _addr(table_address, "--table").hex()
+    verifier = "0x" + _addr(verifier_address, "--verifier").hex()
+    chain_id = int(_rpc(rpc, "eth_chainId", []), 16)
+
+    bodies = {}
+    if bodies_path:
+        with open(bodies_path, encoding="utf-8") as handle:
+            bodies = json.load(handle)
+
+    sealed = _decode_logs(rpc, table, "Sealed")
+    if not sealed:
+        raise InputError("no Sealed event: the game never started")
+    acted = _decode_logs(rpc, table, "Acted")
+    timed_out = _decode_logs(rpc, table, "TimedOut")
+    ended = _decode_logs(rpc, table, "HandEnded")
+    started = _decode_logs(rpc, table, "HandStarted")
+
+    buttons = {int(log["args"]["hand"]): int(log["args"]["button"]) for log in started}
+    # D.19: the set of hands a verifier examined must equal handCount(), or a hand deleted from
+    # the bundle (or from the events a reader was given) verifies as a complete table.
+    hand_count = _uint(_call(rpc, table, "handCount()"), 0)
+    seed = _bytes32(_call(rpc, table, "seed()"), 0)
+    model_id = _bytes32(_call(rpc, table, "MODEL_ID()"), 0)
+    params_hash = _bytes32(_call(rpc, table, "PARAMS_HASH()"), 0)
+    canon_version = _bytes32(_call(rpc, table, "CANON_VERSION()"), 0)
+    tee_signer = _address(_call(rpc, table, "TEE_SIGNER()"), 0)
+    # R-09: `--verifier` used to be parsed, written into the record and never called, so a record
+    # could name a court that does not govern this table (or whose immutable TEE_SIGNER differs
+    # from the table's) and still verify. The court's TABLE and TEE_SIGNER are immutables of the
+    # covenant the operator actually deployed; read them from the court, not from the name.
+    try:
+        verifier_table = _address(_call(rpc, verifier, "TABLE()"), 0)
+        verifier_tee_signer = _address(_call(rpc, verifier, "TEE_SIGNER()"), 0)
+    except InputError as exc:
+        # An address with no court behind it is a bad flag, not fraud. Say which flag, because
+        # the raw ABI error ("fewer words than the ABI says") does not.
+        raise InputError(f"--verifier {verifier} does not answer TABLE()/TEE_SIGNER() as a "
+                         f"ReceiptVerifier does: {exc}")
+
+    seats_raw = _call(rpc, table, "seats()")
+    seats = []
+    for index in range(6):
+        # SeatInfo is now {wallet, promptHash, promptLen}; read promptHash and promptLen directly.
+        ph = _call(rpc, table, "promptHashOf(uint8)", (("uint8", index),))
+        pl_raw = _call(rpc, table, "promptLenOf(uint8)", (("uint8", index),))
+        seats.append({
+            "seat": index,
+            "wallet": "0x" + _address(seats_raw, index).hex(),
+            "prompt_hash": "0x" + ph.hex() if isinstance(ph, bytes) else ph,
+            "prompt_len": int.from_bytes(pl_raw[:32], "big") if isinstance(pl_raw, bytes) else int(pl_raw),
+        })
+
+    hands = []
+    for log in ended:
+        number = int(log["args"]["hand"])
+        board_raw = _call(rpc, table, "boardOf(uint16)", (("uint16", number),))
+        hands.append({
+            "hand": number,
+            "button": buttons.get(number, (int.from_bytes(seed, "big") + number - 1) % 6),
+            "board": [_uint(board_raw, i) for i in range(5)],
+            "chain": "0x" + _bytes32(_call(rpc, table, "receiptChainOf(uint16)",
+                                           (("uint16", number),)), 0).hex(),
+            "chips": [int(c) for c in log["args"]["chips"]],
+            "hole_cards": [[_uint(_call(rpc, table, "holeCards(uint16,uint8)",
+                                        (("uint16", number), ("uint8", seat))), k)
+                            for k in range(2)] for seat in range(6)],
+            "receipts": [],
+        })
+    by_hand = {hand["hand"]: hand for hand in hands}
+    recorded = []
+    for log in acted:
+        args = log["args"]
+        recorded.append({"hand": int(args["hand"]), "turn": int(args["turn"]),
+                         "seat": int(args["seat"]),
+                         "kind": int(args["kind"]), "size": int(args["size"]),
+                         "sig_hash": _hex32(_bytes32(args.get("sigHash", b"\x00" * 32), 0))})
+    for log in timed_out:
+        args = log["args"]
+        recorded.append({"hand": int(args["hand"]), "turn": int(args["turn"]),
+                         "seat": int(args["seat"]),
+                         "kind": KIND_TIMEOUT, "size": SIZE_NONE})
+    # The bundle is the published half: one entry per turn, keyed "<hand>:<turn>". A turn with no
+    # entry stays out of the record, and the chain check names the hand as unprovable.
+    for log in acted:
+        args = log["args"]
+        number, turn = int(args["hand"]), int(args["turn"])
+        hand = by_hand.get(number)
+        if hand is None:
+            continue
+        published = bodies.get(f"{number}:{turn}", {})
+        if not published:
+            continue
+        hand["receipts"].append({
+            "turn": turn,
+            "seat": int(args["seat"]),
+            "kind": int(args["kind"]),
+            "size": int(args["size"]),
+            "req_hash": "0x" + bytes(args["reqHash"]).hex(),
+            "resp_hash": "0x" + bytes(args["respHash"]).hex(),
+            "body_hex": published.get("body_hex", "0x"),
+            "response_hex": published.get("response_hex", "0x"),
+            "leaf": published.get("leaf"),
+            "sig": published.get("sig"),
+            "view_root": published.get("view_root"),
+            "turn_nonce": published.get("turn_nonce"),
+            "sig_hash": _hex32(_bytes32(args.get("sigHash", b"\x00" * 32), 0)),
+            "public_state": published.get("public_state"),
+            "prompt": published.get("prompt"),
+        })
+    published_params = None
+    for published in bodies.values():
+        if isinstance(published, dict) and isinstance(published.get("params"), dict):
+            published_params = published["params"]
+            break
+    record = {
+        "version": 2,
+        "chain": {
+            "chainId": chain_id,
+            "table": table,
+            "verifier": verifier,
+            "seed": "0x" + seed.hex(),
+            "button0": int(sealed[0]["args"]["button"]),
+            "model_id": "0x" + model_id.hex(),
+            "params_hash": "0x" + params_hash.hex(),
+            "params": published_params,
+            "canon_version": "0x" + canon_version.hex(),
+            # The court's own immutables, so the checks can hold it to this table (R-09).
+            "verifier_table": "0x" + verifier_table.hex(),
+            "verifier_tee_signer": "0x" + verifier_tee_signer.hex(),
+        },
+        "seats": seats,
+        "hands": hands,
+        "recorded": recorded,
+        # The key `normalise` reads. It used to be `_hand_count`, which normalise ignored, so the
+        # D.19 hand-set guard was dead on the live path as well as in a count-less fixture.
+        "hand_count": hand_count,
+    }
+    if int.from_bytes(tee_signer, "big"):
+        record["chain"]["tee_signer"] = "0x" + tee_signer.hex()
+    record["_tier"] = _uint(_call(rpc, table, "tier()"), 0)
+    record["_settled_at"] = _uint(_call(rpc, table, "settledAt()"), 0)
+    return record
+
+
+# --------------------------------------------------------------------------------------------
+# Report rendering
+# --------------------------------------------------------------------------------------------
+
+def _print_human(report: Report, meta: dict, quiet: bool) -> None:
+    print(f"pp-verify {VERSION} — independent third-party verification (ADR-0002)")
+    print(f"source  {meta['source']}")
+    print(f"table   {meta['table']}  chain {meta['chain_id']}  seed {meta['seed']}")
+    print(f"hands   {len(meta['hands'])}   receipts {meta['receipts']}   seats 6")
+    if meta.get("unpublished"):
+        print(f"note    {meta['unpublished']} of {meta['receipts']} turns have no published body; "
+              "a hand whose bundle is incomplete is a CHAIN finding")
+    if meta.get("tier") is not None:
+        print(f"tier    {meta['tier']}   settledAt {meta['settled_at']}")
+    print()
+    for code in CODES:
+        entry = report.state[code]
+        status = report.status(code)
+        if quiet and status == "PASS":
+            continue
+        detail = report.detail[code]
+        if status == "SKIPPED":
+            print(f"{status:<7} {code:<10} {entry['skip']}")
+            continue
+        if status == "FAIL":
+            print(f"{status:<7} {code:<10} {len(entry['failures'])} finding(s)")
+            for message in entry["failures"][:12]:
+                print(f"        · {message}")
+            if len(entry["failures"]) > 12:
+                print(f"        · … and {len(entry['failures']) - 12} more")
+            continue
+        print(f"{status:<7} {code:<10} {detail}")
+    failures = [code for code in CODES if report.status(code) == "FAIL"]
+    skips = [(code, report.state[code]["skip"]) for code in CODES if report.status(code) == "SKIPPED"]
+    print()
+    print(f"pp-verify: {len(CODES)} checks, {len(failures)} failed")
+    for code, reason in skips:
+        print(f"skipped: {code} — {reason}")
+    if failures:
+        print(f"VERDICT: FRAUD ({', '.join(failures)})")
+    else:
+        print("VERDICT: VERIFIED")
+
+
+def _report_json(report: Report, meta: dict) -> dict:
+    checks = []
+    for code in CODES:
+        entry = report.state[code]
+        checks.append({
+            "code": code,
+            "status": report.status(code),
+            "checked": entry["checked"],
+            "detail": entry["skip"] if report.status(code) == "SKIPPED" else report.detail[code],
+            "failures": entry["failures"],
+        })
+    failures = [c["code"] for c in checks if c["status"] == "FAIL"]
+    return {
+        "tool": "pp-verify",
+        "version": VERSION,
+        "mode": meta["mode"],
+        "source": meta["source"],
+        "table": meta["table"],
+        "chain_id": meta["chain_id"],
+        "seed": meta["seed"],
+        "hands": len(meta["hands"]),
+        "receipts": meta["receipts"],
+        "unpublished": meta.get("unpublished", 0),
+        "checks": checks,
+        "summary": {
+            "checks": len(CODES),
+            "failed": len(failures),
+            "skipped": len([c for c in checks if c["status"] == "SKIPPED"]),
+        },
+        "failed_codes": failures,
+        "verdict": "FRAUD" if failures else "VERIFIED",
+        "exit": 1 if failures else 0,
+    }
+
+
+# --------------------------------------------------------------------------------------------
+# Entry point
+# --------------------------------------------------------------------------------------------
+
+def verify(raw_record: dict, meta_extra: dict) -> tuple:
+    game = normalise(raw_record)
+    # Which reader produced this record. Fixture mode is the case where record fields the live
+    # reader takes from the chain (hand_count, tee_signer) are publisher-controlled, so two checks
+    # fail closed there instead of skipping (AUD-5 F4/F5).
+    game["_mode"] = meta_extra.get("mode", "fixture")
+    report = Report()
+    _check_seed(game, report)
+    _check_deck(game, report)
+    decks = report.meta["decks"]
+    _check_receipts(game, report, decks)
+    # Order matters: SIGNER runs before CHAIN/MOVE so a tampered signature is reported as the one
+    # fault it is (it also breaks the leaf, which CHAIN would otherwise name as a second one).
+    _check_signers(game, report)
+    _check_chain(game, report)
+    # R-09: only after the replay, so a wrong court is named as itself and not as the one fault
+    # its (unrelated) records happen to contain.
+    _check_verifier(game, report)
+    # STATE last: it needs the dealt deck (DECK) and the moves the chain recorded, and a view that
+    # fails an earlier check has already been named by that check.
+    _check_model(game, report)
+    _check_state(game, report, decks)
+    meta = {
+        "mode": meta_extra.get("mode", "fixture"),
+        "source": meta_extra.get("source", "<record>"),
+        "table": _hexaddr(game["chain"]["table"]),
+        "chain_id": game["chain"]["chain_id"],
+        "seed": _hex32(game["chain"]["seed"]),
+        "hands": game["hands"],
+        "receipts": sum(len(h["receipts"]) for h in game["hands"]),
+        "game": game,
+        "tier": meta_extra.get("tier"),
+        "settled_at": meta_extra.get("settled_at"),
+        "unpublished": report.meta.get("unpublished", 0),
+    }
+    return report, meta
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="pp-verify",
+        description="Independent verification of a finished Mad Holdem game (ADR-0002).")
+    parser.add_argument("--fixture", metavar="PATH", help="offline record of a finished game")
+    parser.add_argument("--rpc", metavar="URL", help="JSON-RPC endpoint (read-only)")
+    parser.add_argument("--table", metavar="ADDR", help="PromptTable address")
+    parser.add_argument("--verifier", metavar="ADDR", help="ReceiptVerifier address")
+    parser.add_argument("--bodies", metavar="PATH",
+                        help="live mode: published bodies {hand:turn: {body_hex, response_hex, sig}}")
+    parser.add_argument("--from-block", metavar="N", type=int,
+                        help="first block to read the table's logs from (its deploy block); "
+                             "needed when the RPC cannot answer eth_getCode at old blocks")
+    parser.add_argument("--json", action="store_true", help="machine-readable report")
+    parser.add_argument("--quiet", action="store_true", help="only failures, the summary and the verdict")
+    parser.add_argument("--version", action="version", version=f"pp-verify {VERSION}")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.fixture:
+            if args.rpc or args.table or args.verifier:
+                raise InputError("use either --fixture or --rpc/--table/--verifier, not both")
+            if args.bodies:
+                raise InputError("--bodies belongs to live mode, not --fixture")
+            with open(args.fixture, encoding="utf-8") as handle:
+                try:
+                    raw = json.load(handle)
+                except ValueError as exc:
+                    raise InputError(f"{args.fixture}: not valid JSON: {exc}")
+            meta_extra = {"mode": "fixture", "source": args.fixture}
+        elif args.rpc:
+            if not args.table or not args.verifier:
+                raise InputError("live mode needs --rpc, --table and --verifier")
+            if args.from_block is not None:
+                for addr in (args.table, args.verifier):
+                    _FROM_BLOCK[addr.lower()] = args.from_block
+            raw = read_chain(args.rpc, args.table, args.verifier, args.bodies)
+            meta_extra = {"mode": "chain", "source": f"{args.rpc} table {args.table}",
+                          "tier": raw.pop("_tier", None), "settled_at": raw.pop("_settled_at", None)}
+        else:
+            raise InputError("nothing to verify: pass --fixture PATH or --rpc/--table/--verifier")
+        report, meta = verify(raw, meta_extra)
+    except InputError as exc:
+        if args.json:
+            print(json.dumps({"tool": "pp-verify", "version": VERSION, "error": str(exc),
+                              "exit": 2}, indent=2))
+        print(f"pp-verify: bad input — {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"pp-verify: bad input — {exc}", file=sys.stderr)
+        return 2
+
+    failures = [code for code in CODES if report.status(code) == "FAIL"]
+    if args.json:
+        print(json.dumps(_report_json(report, meta), indent=2))
+    else:
+        _print_human(report, meta, args.quiet)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

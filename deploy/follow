@@ -1,0 +1,24 @@
+#!/bin/sh
+# ExecStart target for madholdem-indexer.service.
+#
+# The checkout is resolved from this script's own location, so the same file works at
+# /opt/mad-holdem in production and in a developer's worktree. The interpreter is the repo venv
+# unless MADHOLDEM_PYTHON says otherwise; a missing interpreter exits 78 (EX_CONFIG) so systemd
+# can refuse to restart-loop on a configuration mistake it cannot fix.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# The unit passes --table ${MADHOLDEM_TABLE}; an unset variable would reach argparse as an empty
+# address and restart-loop every 5s. That is a configuration error, not a crash: exit 78.
+case " $* " in
+    *" --table "*|*" --table="*) ;;
+    *) if [ -z "${MADHOLDEM_TABLE:-}" ]; then
+           echo "MADHOLDEM_TABLE is unset and no --table was given" >&2
+           exit 78
+       fi ;;
+esac
+python=${MADHOLDEM_PYTHON:-$root/.venv/bin/python}
+if [ ! -x "$python" ]; then
+    echo "no executable python at $python; set MADHOLDEM_PYTHON in the EnvironmentFile" >&2
+    exit 78
+fi
+exec "$python" "$root/services/indexer/follow.py" "$@"

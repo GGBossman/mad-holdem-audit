@@ -1,0 +1,11 @@
+#!/bin/sh
+# ExecStart target for madholdem-indexer-api.service. See deploy/follow for why the root is
+# resolved from this file's path.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+python=${MADHOLDEM_PYTHON:-$root/.venv/bin/python}
+if [ ! -x "$python" ]; then
+    echo "no executable python at $python; set MADHOLDEM_PYTHON in the EnvironmentFile" >&2
+    exit 78
+fi
+exec "$python" "$root/services/indexer/serve.py" "$@"

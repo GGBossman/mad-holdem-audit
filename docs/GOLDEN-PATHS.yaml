@@ -1,0 +1,219 @@
+# GOLDEN-PATHS.yaml — the one registry of flows that must always work.
+#
+# A golden path is a user-visible journey whose breakage is a product failure, not a bug.
+# Every entry names: the entry point a user or chain hits, the state it changes, the files that
+# own it, the ADR that states its law, and the test that proves it.
+#
+# `status` is load-bearing, and CI reads it:
+#   built      — the code exists. `test` must exist AND pass, or the gate fails.
+#   to-build   — specified, not written. Counted and printed, never silently green.
+#   deferred   — deliberately out of scope for v1. Needs `deferred_because`.
+#
+# Changing a file listed under `guards` without bumping that path's `spec_version` fails the
+# gate. That is the drift lock: code and its spec move together or not at all.
+#
+# Adding or removing a path requires an ADR (see docs/adr/0003).
+#
+# 2026-12-16 (P-28): every `end_to_end` pointed at `tests/e2e/test_full_table.py`, which has never
+# existed in this tree — ci/gate.py validates `test`, not `end_to_end`, so the dangling pointer
+# stayed green. Pointed at `e2e/run_e2e.py`, the 45-hand driver that is the real end-to-end path.
+version: 1
+adr: docs/adr
+
+paths:
+  - id: GP-01
+    name: Seat registration and commitment lock
+    status: built
+    spec_version: 7
+    entry: "PromptTable.register() — six seats commit prompt_hash, model_id, sampling params, canonicalizer_version"
+    changes: "seat table: six locked commitments, blind seating, deck commitment only after the sixth seat"
+    owns:
+      - contracts/PromptTable.sol
+      - restrict.py
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0004-chain-is-the-referee.md
+    test: tests/test_gp01_registration.py
+    end_to_end: e2e/run_e2e.py
+    why: "If a seat can change its prompt or params after seeing the field, the only input is not the only variable and the product claim is false."
+
+  - id: GP-02
+    name: Deal and deck commitment
+    status: built
+    spec_version: 7
+    entry: "PromptTable.seal() — permissionless, seed = keccak(all six secrets, blockhash)"
+    changes: "state Open -> Sealed, seed and button committed; hole cards are derived per hand"
+    owns:
+      - contracts/PromptTable.sol
+      - runner.py
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0004-chain-is-the-referee.md
+    test: tests/test_gp02_deal.py
+    end_to_end: e2e/run_e2e.py
+    why: "A deal only the server can trigger makes a dead server a stuck pot; the vault must be releasable by anyone."
+
+  - id: GP-03
+    name: Turn request, siloed view and action integrity
+    status: built
+    spec_version: 7
+    entry: "runner.py turn loop -> canon.py request -> model call -> act(reqHash, respHash)"
+    changes: "one transaction per turn; the pair is folded into the hand's rolling chain and the hand root is anchored at hand end; a per-hand bundle (leaf, body, response, sig) is published"
+    owns:
+      - canon.py
+      - runner.py
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0011-per-hand-anchor.md
+    test: tests/test_gp03_turn.py
+    end_to_end: e2e/run_e2e.py
+    why: "Siloing is the property that a seat saw only its own cards and public state. If the view is not deterministic and digestible, no third party can check it."
+
+  - id: GP-04
+    name: Poker rules — min-raise, short all-in, side pots, odd chips
+    status: built
+    spec_version: 7
+    entry: "PromptTable.act() — every bet/raise/fold validated against real no-limit rules"
+    changes: "pot layers, contribution ledger, whose-turn, reopen rights; the reopen is measured from the street's last full bet level (IMD-7); at most one seat able to bet and matched runs the board out (IMD-6); the orphan carry goes to the last paying layer's winner set, split in button order (IMD-5)"
+    owns:
+      - contracts/PromptTable.sol
+      - tests/rules
+    guards:
+      - BUILD-PROMPT-MAD-HOLDEM.md
+    adr: docs/adr/0004-chain-is-the-referee.md
+    test: tests/rules/test_nlhe_conformance.py
+    end_to_end: e2e/run_e2e.py
+    why: "The sim is a format study with a raise cap. Shipping its simplified sizing would make the game not-poker while every other surface claims it is."
+
+  - id: GP-05
+    name: Settlement, held operator payout and refunds
+    status: built
+    spec_version: 17
+    entry: "PromptTable.settle()/settleAbandoned() -> PromptVault.release()/confiscate()/refund()"
+    changes: "settle requires every hand anchored; escrow -> operator after FRAUD_WINDOW (settle records, release credits), fee -> treasury; confiscate refunds the payers after a proven fraud, settled or not, and a pre-settlement confiscation is recorded as Confiscated rather than Escaped; settleAbandoned refunds the payers and records finality once the operator has been silent for ABANDON_WINDOW (10 days), so a departed operator cannot lock the bond; a live game is never escapable because play must start inside REG_SECONDS <= REG_SECONDS_MAX (8h; seal refuses after the window) and 8h + 554 turns x 90s (13.85h) ends inside the 24h MIN_ESCAPE_DELAY; cancel refunds a table (full or not) that missed its window and stamps settledAt so the bond can leave; the deck seed is the seal block hash plus SEED_SALT (no per-seat secret ceremony) and there is no show-a-card action (ADR-0017); cancel() keeps the ESCROW_OPEN guard after a permissionless escape (IMD-3); a slash sent with too little gas to confiscate reverts instead of stranding the escrow (IMD-1)"
+    owns:
+      - contracts/PromptTable.sol
+      - contracts/PromptVault.sol
+      - contracts/lib/HandEval.sol
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+      - contracts/PromptTable.sol
+      - contracts/PromptVault.sol
+      - contracts/lib/HandEval.sol
+    adr: docs/adr/0004-chain-is-the-referee.md
+    test: tests/test_gp05_settlement.py
+    end_to_end: e2e/run_e2e.py
+    why: "Money leaving is the only irreversible act in the system. Settlement credits nothing until the fraud window has passed, so a proven cheat can never keep the fee; pull payments and permissionless release make a vanished operator a nuisance instead of a theft."
+
+  - id: GP-06
+    name: Third-party verification of a finished game
+    status: built
+    spec_version: 14
+    entry: "pp-verify <table> — public chain data + the per-hand bundle only, no secrets; ReceiptVerifier.slash(class, hand, abi.encode(leaves, index, body, sig))"
+    changes: "none: reads and reports. Rebuilds each hand's chain from its bundle and compares it to receiptChainOf(hand). Must not import the runner. On chain, a slash names the faulty leaf by its POSITION in the hand (D1-2): hash-only matching let a duplicated receipt hide a relabelled twin or make the evidence ambiguous. F4 reads the move from either body shape an honest turn produces — a bare MOVE prefix, or the provider's response document located by the structural needle content-quote-colon-quote (C-01) — so canon-v4 turns are adjudicable; an ANCHORED body whose move the court cannot locate is a violation (see the rule below). F2 reads the canon-v5 cards line (envelope-v2, in the attested system message) and compares both tags positionally to holeCards; an ANCHORED request without a readable line is a violation (see the rule below), an unanchored one is BadBody. The F2 read is BOUNDED to the system string and requires the line to END it, with exactly one marker: a first-match scan over the whole document accepted a line written in the user message and ignored a contradicting line appended after a correct one (AUD-5 F2). NO REFUSAL PAYS THE ACCUSED (AUD3-F1/F2): once sha256(body) == respHash proves the bytes are the OPERATOR's, every unreadable body, unrecoverable signature or unparseable move is a VIOLATION, not BadBody/BadSig — the court proceeds to _forfeit and onFraud refunds the payers. Before that anchor a refusal remains correct, because there the PROVER chose the bytes; test_F4_the_same_unreadable_body_is_refused_when_the_operator_did_not_anchor_it is the polarity control. The F2 cards read is bound to the system message: the content string closes into ,\"role\":\"system\"} and that role occurs exactly once (IMD-2). The court move grammar accepts only the five size characters canon accepts and a literal newline in the bare form (IMD-4). pp-verify's replay carries the full-bet level and the run-out rule (IMD-6/7)."
+    owns:
+      - pp-verify
+      - contracts/ReceiptVerifier.sol
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+      - contracts/ReceiptVerifier.sol
+    adr: docs/adr/0002-verifier-independence.md
+    test: tests/test_gp06_verify.py
+    end_to_end: tests/e2e/test_dispute.py
+    why: "This is the product claim. A verifier that shares code with the thing it verifies proves only that they agree."
+
+  - id: GP-07
+    name: Prompt restrictions at registration
+    status: built
+    spec_version: 7
+    entry: "restrict.py — mechanical envelope rules, then post-hoc text rules at reveal"
+    changes: "accept/reject a registration; never silently rewrites a prompt"
+    owns:
+      - restrict.py
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0003-golden-paths-change-only-with-proof.md
+    test: tests/test_gp07_restrictions.py
+    end_to_end: e2e/run_e2e.py
+    why: "A restriction that needs a judge per game is a restriction an operator can apply selectively. Only checkable properties of signed things are laws."
+
+  - id: GP-08
+    name: Deterministic timeout and round advance
+    status: built
+    spec_version: 7
+    entry: "timeout -> check, or fold facing a bet; round advances on a clock nobody controls"
+    changes: "turn/round clock, forced action recorded as the seat's move"
+    owns:
+      - runner.py
+      - contracts/PromptTable.sol
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0004-chain-is-the-referee.md
+    test: tests/test_gp08_timeout.py
+    end_to_end: e2e/run_e2e.py
+    why: "A timeout that can be chosen is a strategy. A timeout that varies is a fairness bug. It must be one fixed function of public state."
+
+  - id: GP-09
+    name: Spectator read-only surface
+    status: built
+    spec_version: 8
+    entry: "GET /state/:table + SSE — events-only backfill, server-side only. There is no UI: the frontend is out of scope for this build (docs/BUILD-DECISIONS.md, 2026-12-13)."
+    changes: "the API never serves unrevealed cards; hole_cards is null until HandEnded and thereafter carries only seats with a recorded CardShown. A show rule, not a secret: the deck is derivable from the public seed (L5, G-1), so this is enforced by the reader, never by unavailability."
+    owns:
+      - services/indexer
+    guards:
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0005-guards-are-unbypassable.md
+    test: tests/test_indexer_api.py
+    end_to_end: e2e/run_e2e.py
+    why: "Poker is a game of incomplete information, so a mid-hand reveal deletes the reason to watch, and a live feed becomes a cheat channel the day a human takes a seat or spectators bet. It is not enforceable against anyone who recomputes the deck, and this entry does not claim otherwise (ADR-0012)."
+
+  - id: GP-10
+    name: Format constants match the locked table
+    status: built
+    spec_version: 6
+    entry: "sim/poker_sim.py FMT + ARCH — the engine every format claim is measured on"
+    changes: "none: it is the measuring instrument"
+    owns:
+      - sim/poker_sim.py
+    guards:
+      - sim/poker_sim.py
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0004-chain-is-the-referee.md
+    test: tests/test_gp10_format_lock.py
+    end_to_end: null
+    why: "Every number in the concept doc was produced by this engine. If its constants drift from the locked table, the evidence no longer describes the game it is cited for."
+
+  - id: GP-11
+    name: Chain follower checkpoints exactly once per table
+    status: built
+    spec_version: 3
+    entry: "services/indexer/follow.py + serve.py — logs from a start block into Postgres, and the read API over HTTP/SSE."
+    changes: "the checkpoint is per (chain, table) and advances in the transaction that wrote its rows; a restart re-reads --reorg-depth blocks and every write is idempotent by natural key, so a replay adds nothing twice. Blocks above latest - confirmations are not ingested. A reorg that removes a log is not unwound, stated in follow.py's docstring (ADR-0018). Deployment is part of the promise: --init-schema applies schema.sql idempotently under an advisory lock, --backfill starts at the deploy registry's block and still stops at latest - confirmations, and a failed pass records its error on the cursor row that indexer_status reads. --ingest-bundles records WHERE a table's hand bundles live (0G Storage roots from publish.py's manifest) into the bundles table, which is what /tables/<addr>/bundles serves; the endpoint returns a locator and never the bytes, because keccak256(bytes) is checked against the chain's bundleRef by whoever fetches (ADR-0019)."
+    owns:
+      - services/indexer/follow.py
+      - services/indexer/serve.py
+    guards:
+      - services/indexer/follow.py
+      - MAD-HOLDEM-CONCEPT.md
+    adr: docs/adr/0018-indexer-is-a-derived-reader.md
+    test: tests/test_indexer_follow.py
+    end_to_end: tests/test_indexer_e2e_chain.py
+    why: "A dapp cannot read a finished game from events alone without replaying every log itself, and a follower that double-writes on restart or ingests inside the finality window publishes a table that disagrees with the chain. Both failures are silent, so they are a proof rather than a promise."
+
+  - id: GP-12
+    name: One findings ledger, and every finding status carries proof
+    status: built
+    spec_version: 2
+    entry: "audit/FINDINGS.tsv — one row per finding id; ci/register_lint.py, run by ci/gate.py as check_findings_ledger"
+    changes: "finding status is a row, not a sentence in a register: fixed requires a commit that changed code and a test that exists and is not skipped; accepted/property require an ADR; removed requires a commit; every id a register names needs a row; 119 rows since the IMD batch (ADR-0021)"
+    owns:
+      - audit/FINDINGS.tsv
+      - ci/register_lint.py
+    guards:
+      - audit/FINDINGS.tsv
+      - ci/register_lint.py
+    adr: docs/adr/0020-findings-ledger-and-accepted-risk.md
+    test: tests/test_register_lint.py
+    end_to_end: null
+    why: "A closure claim with no code commit and no test is a doc edit, and a register that says 'closed' while its own body says 'partly not' is how the accepted-risk cluster lost two residuals. The ledger is the one place a status exists, and the gate refuses a status that cannot be checked."
